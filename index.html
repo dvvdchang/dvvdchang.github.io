@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>妈妈，妇女节快乐！</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 背景动画容器 -->
+    <div class="hearts-container"></div>
+    
+    <!-- 背景音乐控制 -->
+    <audio id="bgMusic" loop preload="auto">
+        <source src="拾拾拾拾彡 - Theend《学生时代》游戏插曲.mp3" type="audio/mpeg">
+    </audio>
+    
+    <!-- 音乐控制按钮 -->
+    <div class="music-control" id="musicControl" title="点击播放/暂停音乐 (快捷键: M)">
+        <div class="music-btn">
+            <!-- 播放图标 -->
+            <svg class="icon-play" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5v14l11-7z"/>
+            </svg>
+            <!-- 暂停图标 -->
+            <svg class="icon-pause" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+            </svg>
+        </div>
+        <!-- 音乐可视化条形 -->
+        <div class="music-visualizer">
+            <span class="bar"></span>
+            <span class="bar"></span>
+            <span class="bar"></span>
+            <span class="bar"></span>
+        </div>
+    </div>
+    
+    <!-- 主内容 -->
+    <main class="container">
+        <div class="card">
+            <div class="flower-decoration">
+                <div class="flower">🌸</div>
+                <div class="flower">🌺</div>
+                <div class="flower">🌷</div>
+            </div>
+            
+            <h1 class="title">
+                <span class="greeting">我亲爱的老妈</span>
+                <span class="festival">祝你妇女节快乐呀！</span>
+            </h1>
+            
+            <div class="message">
+                <p>在这个特别的日子里，</p>
+                <p>我想对您说：</p>
+                <p class="highlight">感谢老妈一直以来的关心</p>
+                <p class="highlight">希望老妈以后也要多注意身体</p>
+                <p class="highlight">祝老妈不老，老妈永远年轻</p>
+            </div>
+            
+            <div class="signature">
+                <p>爱您的孩子</p>
+                <p class="date">2026年3月8日</p>
+            </div>
+            
+            <button class="love-btn" onclick="showLove()">
+                <span class="btn-text">💝 点击接收我的悄悄话</span>
+            </button>
+        </div>
+    </main>
+    
+    <!-- 爱的弹窗 -->
+    <div class="love-modal" id="loveModal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <div class="modal-hearts">💖 💖 💖</div>
+            <h2>妈妈，我爱您！</h2>
+            <p>愿岁月温柔以待您</p>
+            <p>愿笑容常伴您左右</p>
+            <div class="modal-hearts">💖 💖 💖</div>
+        </div>
+    </div>
+    
+    <script src="script.js"></script>
+</body>
+</html>
