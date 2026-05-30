@@ -1,0 +1,15 @@
+# PCE-Net: Physics-informed Coupled Ensemble Network
+# 混凝土抗压强度预测 - 物理信息耦合集成网络
+# 高级机器学习理论课程报告项目
+
+numpy>=2.0
+pandas>=2.0
+scikit-learn>=1.5
+xgboost>=3.0
+lightgbm>=4.0
+catboost>=1.2
+optuna>=4.0
+shap>=0.45
+matplotlib>=3.8
+seaborn>=0.13
+openpyxl>=3.1

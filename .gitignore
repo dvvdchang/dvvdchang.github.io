@@ -1,0 +1,10 @@
+# Concrete Strength Prediction
+# 混凝土抗压强度预测
+
+output/*.png
+output/
+catboost_info/
+*.log
+test_*.csv
+*.pyc
+__pycache__/
