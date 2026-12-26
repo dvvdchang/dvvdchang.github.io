@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#172439"><title>造物主 · 世界模拟器</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="world" aria-label="世界地图，拖动平移，滚轮缩放，点击查看土地和城市"></canvas>
+<div id="screen">
+ <header>
+  <div class="hud brand"><b id="brand"></b><i></i><button data-act="worldmenu" id="worldname"></button></div>
+  <div class="hud clock">
+   <button data-act="calendar" id="calendar"></button><i></i>
+   <button id="play" class="gold" data-act="play"></button>
+   <button data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="20">20×</button>
+  </div>
+  <div class="righttop">
+   <nav class="hud" id="actions"></nav>
+   <button class="gold" data-act="create" id="new"></button>
+  </div>
+ </header>
+ <button class="hud" id="stats" data-act="stats"></button>
+ <div id="history" class="hud"><button data-act="journal" id="historytitle"></button><div id="recent"></div></div>
+ <div id="camera"><div class="hud" id="zoom"></div><button class="hud" data-act="center" id="center"></button></div>
+ <div id="tray"><div id="panel" class="hud" hidden></div><nav class="hud" id="tools" aria-label="造物工具"></nav></div>
+ <div id="popover" class="hud" hidden></div><div id="toast" role="status"></div>
+</div>
+<dialog id="modal"><div id="dialogbody"></div></dialog>
+<input hidden type="file" id="import" accept=".json,application/json">
+<script src="engine.js"></script><script src="art.js"></script><script src="map.js"></script><script src="ui.js"></script>
+</body></html>
