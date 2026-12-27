@@ -38,7 +38,7 @@ function write(key,val){try{localStorage.setItem(storage+key,val);return true}ca
 const original=read('auto')
 if(original)try{w=Sim.decode(original);playing=false}catch{}
 let tool={land:3,radius:3,race:0,amount:200,city:'new',build:2,risk:'zombie',damage:25,length:5,spread:18,cat:'虚空侵蚀',magic:'bless'}
-const categories={eye:'观察',land:'地形',race:'种族',city:'城市',book:'法则',risk:'灾变',magic:'神力'}
+const categories={eye:'观察',land:'地形',race:'种族',city:'城市',crown:'国家',book:'法则',risk:'灾变',magic:'神力'}
 $('#brand').innerHTML=icon('globe',39)+'造物主'
 $('#actions').innerHTML=btn('layers',glyph('layers'),'','地图图层')+btn('save',glyph('save'),'','世界存档')+btn('settings',glyph('settings'),'','设置与帮助')
 $('#new').innerHTML=glyph('plus')+'<span>新世界</span>';$('#new').title='创建新世界'
@@ -64,6 +64,7 @@ function refresh(force=false){
  if(force||dailyStamp!==w.day){
   let m=metrics(w)
   $('#stats').innerHTML='<span title="总人口">'+icon('people',23)+fmt(m.total)+'</span><i></i><span title="活跃种族">'+icon('flag',21)+m.races+'</span><i></i><span title="城市">'+icon('hut',21)+m.cities+'</span>'+(m.z?'<span class="danger">☣ '+m.z+'</span>':'')
+  if(typeof councilReady!=='undefined')Council.tracker()
   dailyStamp=w.day
  }
  if(force||w.events[0]!==lastEvent){
@@ -71,7 +72,7 @@ function refresh(force=false){
   $('#recent').innerHTML=w.events.slice(0,3).map((e,i)=>btn('entry-'+i,icon(eventIcon(e),18)+'<span>'+esc(e.msg)+'</span>')).join('')
  }
 }
-function eventIcon(e){return ({world:'globe',town:'hut',people:'people',race:'flag',risk:'risk'})[e.kind]||'scroll'}
+function eventIcon(e){return ({world:'globe',town:'hut',people:'people',race:'flag',risk:'risk',crown:'crown',magic:'magic'})[e.kind]||'scroll'}
 function redraw(full=true){if(full)Atlas.bake(w);else Atlas.structures(w);refresh(true)}
 function setZoom(){ $('#percent').textContent=Math.round(cam.z*100)+'%' }
 function popup(html,left=false){popover.innerHTML=html;popover.classList.toggle('left',left);popover.hidden=false}
@@ -88,6 +89,7 @@ function undoAction(){
 }
 function cityById(k){return w.cities.find(c=>c.id===Number(k))}
 function choose(key){
+ if(key==='crown'){choose('eye');Council.open();return}
  closeAll();Atlas.pointer(null);active=key;selected=null;root.classList.toggle('paint',!['eye','book'].includes(key))
  $$('#tools button').forEach(b=>b.classList.toggle('chosen',b.dataset.act==='cat-'+key))
  panel.hidden=true
@@ -136,6 +138,7 @@ function inspect(x,y,c){
   s=heading(c.name,'city','observe')+'<div class="between"><span class="chip">'+eras[c.level]+'时代</span><small>'+tiles[w.t[id(c.x,c.y)]]+' · '+c.x+', '+c.y+'</small></div>'
   s+='<div class="between item"><b>'+fmt(n)+' 人</b><span>供养上限 '+fmt(cap)+'</span></div>'
   s+=c.people.map((p,j)=>p?'<div class="between item"><span class="line">'+swatch(w.races[j].color)+esc(w.races[j].name)+'</span>'+fmt(p)+'</div>':'').join('')||'<p>空城，选择「种族」投放居民。</p>'
+  if(c.country)s+=Council.badge(c)
   if(c.z)s+='<p class="danger">丧尸 '+c.z+' 名</p>'
   for(let e of c.effects)s+='<p class="danger">'+esc(e.name)+' · 还剩 '+e.days+' 天</p>'
   if(c.level<5)s+='<p>下一时代 · '+eras[c.level+1]+'　'+Math.floor(c.tech/(14+c.level*10)*100)+'%</p><div class="meter"><span style="background:#97d4ef;width:'+clamp(c.tech/(14+c.level*10)*100,0,100)+'%"></span></div>'
@@ -194,7 +197,7 @@ function rules(tab='nature'){
  dialog(heading('世界法则','book')+'<form id="rulesForm"><div class="tabs">'+[['nature','日月与自然'],['social','社会规则'],['power','力量体系']].map(([k,t])=>btn('lawtab-'+k,t)).join('')+'</div>'+
  '<section id="nature">'+slider('rise','日出时间',l.rise,0,23,':00')+slider('sun','日照时长',l.sun,0,24,' 小时')+slider('moonrise','月升时间',l.moonrise,0,23,':00')+slider('moon','月照时长',l.moon,0,24,' 小时')+
  '<div class="note">太阳决定粮食产出，月照增强力量恢复。两者可以同时出现，设为 0 或 24 小时可创造永夜或极昼。</div>'+slider('harvest','粮食产量',l.harvest,0,250)+'<hr>'+slider('hour','当前时间',Math.floor(w.hour),0,23,':00')+'</section>'+
- '<section id="social">'+select('policy','社会政策',['均衡发展','全民医疗','科技优先','鼓励生育'],l.policy)+slider('birth','自然增长',l.birth,0,250)+slider('science','科技进步',l.science,0,250)+toggle('expansion','允许建立新聚落',l.expansion)+toggle('trade','城际贸易',l.trade)+toggle('conflict','允许种族冲突',l.conflict)+toggle('quarantine','封城隔离',l.quarantine)+'<div class="note">贸易增加供养上限，也会扩大危机传播范围。隔离阻止跨城传播与殖民，减缓人口增长。</div></section>'+
+ '<section id="social">'+select('policy','社会政策',['均衡发展','全民医疗','科技优先','鼓励生育'],l.policy)+slider('birth','自然增长',l.birth,0,250)+slider('science','科技进步',l.science,0,250)+toggle('expansion','允许建立新聚落',l.expansion)+toggle('trade','城际贸易',l.trade)+toggle('conflict','允许国家自动宣战',l.conflict)+toggle('quarantine','封城隔离',l.quarantine)+'<div class="note">贸易增加供养上限，也会扩大危机传播范围。隔离阻止跨城传播与殖民。关闭自动宣战不影响已有战争或手动宣战。</div></section>'+
  '<section id="power">'+select('magic','力量来源',magics.concat([['custom','自定义体系'] ]),custom?'custom':l.magic)+'<div id="customPower" '+(custom?'':'hidden')+'>'+field('customName','体系名称',custom?l.magic:'星辰之力')+'</div>'+grid(2,[select('source','恢复来源',['日照','月照','科技','山林'],l.source),select('bonus','额外增益',['守护','繁衍','启智'],l.bonus)])+slider('mana','力量浓度',l.mana,0,250)+slider('heal','灾害防护上限',l.heal,0,80)+'<div class="note">选择体系后可修改恢复来源。积累力量能够抵御灾害和冲突。守护增强防护，繁衍提高人口增速，启智加快技术进步。</div></section>'+submit('应用法则')+'</form>')
  lawTab(tab)
 }
@@ -225,15 +228,15 @@ function calendar(){
  dialog(heading('天体与历法','sun')+'<p>'+Sim.date(w)+'季 第 '+(w.day%4+1)+' 日　'+Math.floor(w.hour)+':00</p>'+grid(2,statuses)+'<div class="note">一天 24 小时，每季 4 天，一年 16 天。人口、科技、迁移与危机在午夜结算。1 倍速下，每 12 秒经过 1 天。</div>'+grid(2,[btn('step','推进一天','soft'),btn('rules','调整日月','gold')]))
 }
 function settings(){
- dialog(heading('设置与帮助','scroll')+toggle('auto','自动保存到本机',auto)+toggle('motion','减少环境动态效果',mutedMotion)+toggle('cycle','昼夜光照变化',view.cycle)+'<h3>怎么玩</h3><p>点击地块查看环境，点击城镇查看人口及发展进度。人口图标打开城市名录。用「新世界」选择无人大陆或现代社会。</p><p>选好工具后点地图施放。按住空格或鼠标右键拖动平移，滚轮或双指缩放。空格暂停，数字 1–7 切换工具，Esc 返回观察，Ctrl + Z 回到干预前。</p><p>城市会从氏族发展到现代。注意粮食供给，在城市附近建设农田、医院和工业区。危机发生后可隔离城市或用神力净化。</p><p>世界只在页面前台运行。存档保存在本浏览器，可导出后移到其他设备。</p><p>再次点击当前工具可收起面板，继续在地图上使用。<a href="https://github.com/dvvdchang/dvvdchang.github.io/tree/godsim/godsim" target="_blank" rel="noopener noreferrer">查看项目源码</a></p><hr>'+btn('undo',glyph('undo')+' 撤销上次干预','block')+btn('layers',glyph('layers')+' 地图图层','block'))
+ dialog(heading('设置与帮助','scroll')+'<p>造物主 2.0 · 诸国纪元</p>'+toggle('auto','自动保存到本机',auto)+toggle('motion','减少环境动态效果',mutedMotion)+toggle('cycle','昼夜光照变化',view.cycle)+'<h3>怎么玩</h3><p>点击地块查看环境，点击城镇查看人口及发展进度。「国家」可修改政体、干预外交、追踪人物和设定超凡阶位。人口图标打开城市名录。用「新世界」选择无人大陆或现代社会。</p><p>选好工具后点地图施放。按住空格或鼠标右键拖动平移，滚轮或双指缩放。空格暂停，数字 1–8 切换工具，Esc 返回观察，Ctrl + Z 回到干预前。</p><p>城市会从氏族发展到现代。注意粮食供给，在城市附近建设农田、医院和工业区。危机发生后可隔离城市或用神力净化。</p><p>世界只在页面前台运行。存档保存在本浏览器，可导出后移到其他设备。</p><p>再次点击当前工具可收起面板，继续在地图上使用。<a href="https://github.com/dvvdchang/dvvdchang.github.io/tree/godsim/godsim" target="_blank" rel="noopener noreferrer">查看项目源码</a></p><hr>'+btn('undo',glyph('undo')+' 撤销上次干预','block')+btn('layers',glyph('layers')+' 地图图层','block'))
 }
 function layers(){
- const keys={labels:'城市名称与人口',clouds:'云层',roads:'城际道路',zoning:'都市建筑与分区',territory:'城市影响范围',cycle:'昼夜光照'}
+ const keys={labels:'城市名称与人口',clouds:'云层',roads:'城际道路',zoning:'都市建筑与分区',territory:'国家势力范围',cycle:'昼夜光照'}
  popup(heading('地图图层','land')+Object.entries(keys).map(([k,t])=>toggle(k,t,view[k])).join(''))
 }
 function worldmenu(){
  popup(heading(w.name,'globe')+'<p>'+({demo:'文明世界',modern:'现代社会',origin:'从零演化'})[w.mode]+'　种子 '+w.seed+'</p>'+
- btn('rename-0','修改世界名称','block')+btn('stats','世界概览','block')+btn('journal','世界纪事','block')+btn('create','创建新世界','block')+btn('save','存档与导入','block'),true)
+ btn('rename-0','修改世界名称','block')+btn('stats','世界概览','block')+btn('gov:list','国家与人物','block')+btn('journal','世界纪事','block')+btn('create','创建新世界','block')+btn('save','存档与导入','block'),true)
 }
 function slotLabel(k){
  let raw=read(k);if(!raw)return ''
@@ -268,6 +271,7 @@ $('#import').onchange=async e=>{
  e.target.value=''
 }
 function action(a){
+ if(a.startsWith('gov:'))return Council.handle(a)
  const [k,arg,key]=a.split('-')
  if(k==='cat'){if(arg===active&&active!=='eye'&&active!=='book'){panel.hidden=!panel.hidden;return}return choose(arg)}
  if(k==='fold'){panel.hidden=true;message('已收起，再点「'+categories[active]+'」展开工具');return}
@@ -387,7 +391,7 @@ function apply(x,y,hit){
    if(!c){message('请点击要移除的城市');return}
    checkpoint();w.cities=w.cities.filter(b=>b!==c)
    Sim.circle(c.x,c.y,12,k=>w.zones[k]=0)
-   log(w,c.name+' 已被移除','risk')
+   log(w,c.name+' 已被移除','risk');Sim.C.sync(w)
   }else{
    if(!dry(w.t[id(x,y)])){message('请在陆地上建城');return}
    if(near(w,x,y,20)){message('请与其他城市保持 20 格以上距离');return}
@@ -476,7 +480,7 @@ document.addEventListener('keydown',e=>{
  if(e.repeat)return
  if(e.key==='Escape')choose('eye')
  if(e.key==='z'&&(e.ctrlKey||e.metaKey)){e.preventDefault();undoAction()}
- if(!e.ctrlKey&&!e.metaKey&&/^[1-7]$/.test(e.key))choose(Object.keys(categories)[+e.key-1])
+ if(!e.ctrlKey&&!e.metaKey&&/^[1-8]$/.test(e.key))choose(Object.keys(categories)[+e.key-1])
 })
 document.addEventListener('keyup',e=>{
  if(e.code==='Space'&&held){e.preventDefault();if(!panned&&!modal.open)play(!playing);held=false}

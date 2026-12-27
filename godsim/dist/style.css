@@ -194,3 +194,38 @@ form .row input{flex:1}
  #tray{pointer-events:none}#tray>*{pointer-events:auto}
 }
 a{color:var(--gold);text-underline-offset:3px} #tools button span{white-space:nowrap}
+/* 诸国纪元 */
+#tracker{position:absolute;right:var(--edge);top:calc(var(--edge) + 68px);display:grid;justify-items:end;gap:10px}
+#tracker button{padding:8px 12px}
+#tracker button:hover{border-color:var(--gold)}
+#modal:has(.realm-head),#modal:has(.countryCard),#modal:has(.personCard),#modal:has(.time-step){width:565px}
+#modal:has(.time-step) #dialogbody{padding-bottom:0}
+.countryCard,.personCard,.realm-head{text-align:left;display:flex;align-items:center;gap:12px}
+.countryCard b,.personCard b,.realm-head b{font-size:1rem;display:block}
+.countryCard small,.personCard small,.realm-head small{display:block;margin:2px 0 0;font-weight:400}
+.countryCard .end{text-align:right;margin-left:auto}
+.countryCard svg{width:16px;color:var(--dim)}
+.personCard .chip,.realm-head button{margin-left:auto}
+.crest{display:inline-grid;place-items:center;width:36px;height:41px;flex:none;background:var(--c);clip-path:polygon(0 0,100% 0,100% 72%,50% 100%,0 72%);padding-bottom:6px}
+.realm-head{padding:10px 0 15px}
+.realm-head b{font-size:1.13rem}
+.time-step{position:sticky;bottom:0;background:#152237f7;margin:14px -21px 0;padding:13px 21px;border-top:1px solid var(--line)}
+#panel .block svg{margin-left:auto}
+#tiersForm .grid label{display:block;min-width:0}
+@media(max-width:1250px) and (min-width:961px){#tools button{width:62px}#tools .pixel{width:37px;height:37px}}
+@media(max-width:600px){
+ #tools button{width:calc((100vw - 35px)/8);max-width:66px;font-size:.77rem}
+ #tools .pixel{width:29px;height:29px}
+ #tracker{top:108px;gap:6px}
+ #tracker button{font-size:.79rem;padding:6px 9px}
+ .time-step{margin-inline:-15px;padding:10px 13px}
+ .time-step .soft{font-size:.79rem}
+ .realm-head,.countryCard,.personCard{gap:8px}
+ .countryCard small,.personCard small{font-size:.79rem}
+ .countryCard{padding:9px 7px}
+ .countryCard .end{min-width:55px}
+ .countryCard svg{display:none}
+}
+@media(min-width:601px) and (max-width:780px){#tracker{top:116px}}
+@media(max-width:400px){.time-step small{font-size:.72rem}.time-step .soft{padding-inline:5px}}
+@media(min-width:961px) and (max-width:1040px){#tools button{width:56px}}

@@ -2,6 +2,38 @@
 const Ink=(()=>{
 const colors={K:'#151f36',k:'#2e394d',w:'#fffce6',s:'#dcecf6',g:'#9ab1c9',j:'#586984',a:'#754536',b:'#a25b32',c:'#da8733',d:'#ffbc37',e:'#ffe46b',f:'#fff6a1',r:'#bb333d',R:'#ff5b45',p:'#ff9870',v:'#6639b3',V:'#a766fa',l:'#dbabff',u:'#2456a2',B:'#318bd9',C:'#61d6ff',t:'#93f5ff',m:'#166d59',n:'#339346',G:'#79c941',L:'#c3ea57',o:'#2a4c6a'}
 const sprites={
+crown:`
+        f
+       efe
+ e      d      e
+efe    ded    efe
+ de   deeed   ed
+ ded defefed ded
+ deeeedCdeeeeeed
+ cdeedCBCdeeeedc
+  deedCBCdeeedc
+  cdeedCdeeeedc
+  cdddddddddddc
+  ccccccccccccc
+  eeedeeeedeeee
+  dRrddCBdddRrd
+  bcccccccccccb
+`,
+sword:`
+            ww
+           wsg
+          wsg
+         wsg
+        wsg
+       wsg
+  e   wsg
+   d wsg
+   cdsg
+    ed
+   ae c
+  aa   e
+ de
+`,
 globe:`
              d
             de

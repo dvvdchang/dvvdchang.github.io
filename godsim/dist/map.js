@@ -225,12 +225,13 @@ function drawPeople(c,color,time){
 }
 function label(w,c,time){
  const living=total(c),alarm=!!(c.z||c.effects.length)
- const color=alarm?'#ff8066':!living?'#d9e3ed':w.races[dominant(c)].color
+ const state=Sim.C.nation(w,c.country)
+ const color=alarm?'#ff8066':!living?'#d9e3ed':state?.color||w.races[dominant(c)].color
  const k=clamp(v.scale/4,.85,1.22),[sx,sy]=screen(c.x,c.y),s=clamp(Math.round(k*14),12,17)
  let x=Math.round(sx),y=Math.round(sy-(c.level===5?18:c.level>=2?11:7)*v.scale-14)
  if(y<7||y>v.height-7||x<0||x>v.width)return
  ctx.font='bold '+s+'px "Microsoft YaHei",sans-serif'
- const text=c.name.slice(0,10),u=ctx.measureText(text).width
+ const text=(view.territory&&state?state.name.slice(0,5)+' · ':'')+c.name.slice(0,10),u=ctx.measureText(text).width
  const pop=alarm? (c.z?'☣ '+c.z:'!') :living.toLocaleString('en-US')
  ctx.font='bold '+(s-1)+'px Arial'
  const len=ctx.measureText(pop).width,A=Math.round((len+u+44)/2),h=14
@@ -242,7 +243,7 @@ function label(w,c,time){
  ctx.shadowColor='transparent';ctx.lineWidth=1.5;ctx.strokeStyle=color;ctx.stroke()
  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-5,h);ctx.lineTo(0,h+5);ctx.lineTo(5,h);ctx.fill()
  let left=-A+9
- box(ctx,'#f7ebba',left,-6,1.5,13);box(ctx,color,left+1,-6,10,7);box(ctx,color,left+8,-4,5,6);box(ctx,'#ffffff80',left+1,-6,7)
+ if(state?.capital===c.id){ctx.drawImage(Ink.art.crown,left-3,-8,18,16)}else{box(ctx,'#f7ebba',left,-6,1.5,13);box(ctx,color,left+1,-6,10,7);box(ctx,color,left+8,-4,5,6);box(ctx,'#ffffff80',left+1,-6,7)}
  ctx.textBaseline='middle';ctx.fillStyle='#fffdf1';ctx.font='bold '+s+'px "Microsoft YaHei",sans-serif';ctx.fillText(text,left+19,1)
  ctx.fillStyle=color;ctx.font='bold '+(s-1)+'px Arial';ctx.fillText(pop,A-len-9,1);ctx.restore()
 }
@@ -262,8 +263,20 @@ function draw(w,time,ambient){
   if(!w.t[id(a,b)]&&p<.45){box(ctx,'#c6ffff85',a*S+p*8,b*S,4);box(ctx,'#e2ffff63',a*S-2+p*8,b*S+1,2)}
  }
  if(view.territory)for(let c of w.cities){
-  let a=w.races[dominant(c)].color;ctx.fillStyle=a+'4a';ctx.strokeStyle=a;ctx.lineWidth=1.5
+  let a=Sim.C.nation(w,c.country)?.color||'#bfc7d4';ctx.fillStyle=a+'4a';ctx.strokeStyle=a;ctx.lineWidth=1.5
   ctx.beginPath();ctx.arc(c.x*S,c.y*S,(13+c.level*2)*S,0,Math.PI*2);ctx.fill();ctx.stroke()
+ }
+ for(const r of Object.values(w.civ.pairs)){
+  if(r.status!=='交战'&&(!view.territory||!['同盟','通商'].includes(r.status)))continue
+  const a=Sim.C.cap(w,Sim.C.nation(w,r.a)),b=Sim.C.cap(w,Sim.C.nation(w,r.b))
+  if(!a||!b)continue
+  const war=r.status==='交战'
+  ctx.save();ctx.beginPath();ctx.moveTo(a.x*S,a.y*S);ctx.lineTo(b.x*S,b.y*S)
+  ctx.lineWidth=4;ctx.strokeStyle='#15223888';ctx.stroke()
+  ctx.setLineDash([7,5]);ctx.lineDashOffset=-time*4;ctx.lineWidth=2.5
+  ctx.strokeStyle=war?'#ff594b':r.status==='通商'?'#ffdf79':'#68ffe0';ctx.stroke()
+  if(war)stamp(ctx,Ink.art.sword,(a.x+b.x)*S/2,(a.y+b.y)*S/2+8,1.5)
+  ctx.restore()
  }
  ctx.drawImage(layer,0,0)
  if(w.law.trade&&w.cities.some(c=>c.level>=1&&total(c)))for(const p of ships){
