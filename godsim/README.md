@@ -48,6 +48,38 @@ node --test *.test.js
 - 人物会成长、晋升、接替职务、遭遇灾变或自然死亡。追踪人物后可从地图上查看经历。可修改六个阶位名称与上限，或为某人赐予修为。境界影响赈灾、军事或科研。单个角色记录最近 10 条经历，名录保留最多 48 名离场人物。
 - 旧版存档会在读取时自动分配国家。先导出备份，升级后保存的新版数据无法由旧版读取。
 
+## 本地 Codex 和自动发布
+
+[在线试玩](https://genesis-atlas-dvvd.exactradish2048.chatgpt.site/) · [发布记录](https://github.com/dvvdchang/dvvdchang.github.io/actions/workflows/godsim.yml?query=branch%3Agodsim) · [线上版本号](https://genesis-atlas-dvvd.exactradish2048.chatgpt.site/version.json)
+
+首次从 GitHub 取出游戏分支，在仓库根目录打开本地 Codex。
+
+```sh
+git clone --branch godsim --single-branch https://github.com/dvvdchang/dvvdchang.github.io.git
+cd dvvdchang.github.io
+```
+
+后续在仓库根目录运行。推荐让 Codex 在提交前检查变更，确认只包含本次修改的文件。
+
+```sh
+git switch godsim
+git pull --ff-only origin godsim
+# 修改 godsim/dist 里的游戏，按需更新对应测试
+node --test godsim/engine.test.js godsim/civil.test.js godsim/publish.test.js
+git add -- godsim
+git diff --cached --stat
+git commit -m "更新游戏"
+git push origin godsim
+```
+
+推送到 `godsim` 分支并且修改了 `godsim/dist/**` 后，GitHub Actions 先检查语法并运行测试，再将此提交对应的静态游戏包提交给 Sites。测试失败或上传失败时保留原来的版本。可以通过 `git rev-parse HEAD` 与线上版本号中的 `sha` 核对最近一次游戏发布。只改文档、测试或其他分支不会发布。
+
+- Sites 在同一网址托管游戏，按提交号读取完整资源。已打开的游戏不会强制刷新，重新加载后才使用新版。存档仍保留在本机。
+- 发布服务只接受指定仓库、指定分支推送触发的工作流。GitHub 签发临时身份凭据，仓库内不需要保存 Sites 密钥。
+- 只同步游戏前端文件。站点的发布服务、访问权限和托管配置需要单独在 Sites 里维护。前端发布不会在 Sites 编辑器里为每次推送建立新版本，也不会反向提交 GitHub。
+- 资源包由文本和常用图片、字体、音频等静态文件组成。支持最多 250 个文件，路径使用英文、数字、点、短横线或下划线，编码后的整个请求不超过 8 MB。页面资源请使用相对路径。
+- 需要回退时在游戏分支执行 `git revert <要撤销的提交号>`，然后正常推送。建议保留现有存档迁移代码。
+
 ## 代码结构
 
 | 文件 | 作用 |
@@ -58,7 +90,6 @@ node --test *.test.js
 | `dist/ui.js` | 世界编辑、时间控制、鼠标和触屏操作、读写存档 |
 | `dist/index.html`、`dist/style.css` | 游戏界面与响应式布局 |
 | `engine.test.js` | 用 Node 内置测试框架运行的回归测试 |
-
 | `dist/civil.js` | 国家、人物、外交、战争与阶位结算 |
 | `dist/politics.js` | 国家管理、人物履历、外交操作与追踪 |
 | `civil.test.js`、`publish.test.js` | 国家演化与版本发布测试 |
