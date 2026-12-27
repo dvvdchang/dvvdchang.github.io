@@ -7,10 +7,10 @@ const next=(w,days=1)=>S.advance(w,days*24)
 test('legacy save migrates without changing city data or population',()=>{
  const w=S.create()
  const old=JSON.parse(S.encode(w))
- old.version=1;delete old.civ
+ old.version=1;delete old.civ;delete old.life;delete old.rows
  for(const c of old.cities)delete c.country
  const loaded=S.decode(JSON.stringify(old))
- assert.equal(loaded.version,2)
+ assert.equal(loaded.version,3)
  assert.deepEqual(S.metrics(w),S.metrics(loaded))
  assert.equal(loaded.civ.states.length,4)
  assert.deepEqual(w.t,loaded.t)

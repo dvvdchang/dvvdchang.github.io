@@ -17,8 +17,9 @@ const Council=(()=>{
  const wars=()=>Object.values(w.civ.pairs).filter(r=>r.status==='交战')
  function tracker(){
   const el=$('#tracker'),p=person(w.civ.watch),battles=wars()
-  el.hidden=!p&&!battles.length
-  el.innerHTML=(p?link('person:'+p.id,icon('race',20)+esc(p.name)+' · '+(p.dead?'生平':p.age+' 岁 · '+tier(p)),'hud'):'')+
+  const followed=Sim.R.describe(w,w.life.watch)
+  el.hidden=!p&&!followed&&!battles.length
+  el.innerHTML=(followed?btn('life:view:'+followed.id,icon('race',20)+esc(followed.name)+' · '+(followed.dead?'生平':followed.age+' 岁 · '+tier(followed)),'hud'):'')+(p?link('person:'+p.id,icon('race',20)+esc(p.name)+' · '+(p.dead?'生平':p.age+' 岁 · '+tier(p)),'hud'):'')+
   (battles.length?link('war',icon('sword',19)+battles.length+' 场战争','hud danger'):'')
  }
  function badge(c){
@@ -71,6 +72,7 @@ const Council=(()=>{
   const n=get(p.realm),rank=C.rank(w,p),next=C.limits[rank+1]
   const progress=(p.xp-C.limits[rank])/((next||1001)-C.limits[rank])
   return '<div class="realm-head">'+icon('race',45)+'<div><b>'+esc(p.name)+'</b><small>'+esc(p.dead?p.lastRealm:n.name)+' · '+(p.dead?'已离场':title(p,n))+' · '+p.age+' 岁</small></div>'+link('watch',p.id===w.civ.watch?'取消追踪':'追踪人物')+'</div>'+
+    (Sim.R.locate(w,p.id)?btn('life:view:'+p.id,'家庭与早年经历'+glyph('next'),'block'):'')+
     group('族群与特质',esc(w.races[p.race].name)+' · '+C.traits[p.trait])+group('天赋',p.talent+' / 100')+
     group('境界',tier(p)+' · '+Math.floor(p.xp)+(next&&rank<w.civ.ceiling?' / '+next:''))+
     '<div class="meter"><span style="background:var(--gold);width:'+(rank>=w.civ.ceiling?100:clamp(100*progress,0,100))+'%"></span></div>'+
@@ -92,7 +94,7 @@ const Council=(()=>{
   let content
   if(page==='tiers')content=powers()
   else if(page==='person'&&p)content=life(p)
-  else if(page==='people')content=(n?select('realm','选择国家',optionList(states),realm)+n.court.map(card).join(''):'')+
+  else if(page==='people')content=btn('life:open',icon('people',22)+'全部居民与家庭'+glyph('next'),'block')+(n?select('realm','选择国家',optionList(states),realm)+n.court.map(card).join(''):'')+
     '<h3>历史人物</h3>'+(w.civ.past.map(card).join('')||hint('暂无离场人物。历史名录保留最近 48 人，优先保留正在追踪的人物。'))
   else if(!n)content='<div class="note">世界暂无国家。向空城或陆地投放种族，第一批居民会建立国家，推举领袖、统帅和学者。</div>'+link('spawn','投放种族','gold')
   else if(page==='nation')content=country(n)
@@ -123,7 +125,7 @@ const Council=(()=>{
   }else{
    checkpoint()
    if(op==='step'){Sim.advance(w,24*Number(x));play(false)}
-   if(op==='watch')w.civ.watch=w.civ.watch===p.id?0:p.id
+   if(op==='watch'){w.life.watch=0;w.life.memorial=null;w.civ.watch=w.civ.watch===p.id?0:p.id}
    if(op==='gift'){
     if(w.law.magic==='无超凡力量'){dialog(heading('超凡力量已关闭','magic')+'<p>前往「法则」开启力量体系后，即可赐予修为。</p>'+link('person:'+p.id,'返回人物'));return}
     C.learn(w,p,60)

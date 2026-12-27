@@ -35,8 +35,7 @@ let auto=true,mutedMotion=matchMedia('(prefers-reduced-motion: reduce)').matches
 const storage='genesis.sim.v1.'
 function read(key){try{return localStorage.getItem(storage+key)}catch{return null}}
 function write(key,val){try{localStorage.setItem(storage+key,val);return true}catch{return false}}
-const original=read('auto')
-if(original)try{w=Sim.decode(original);playing=false}catch{}
+document.body.inert=true
 let tool={land:3,radius:3,race:0,amount:200,city:'new',build:2,risk:'zombie',damage:25,length:5,spread:18,cat:'虚空侵蚀',magic:'bless'}
 const categories={eye:'观察',land:'地形',race:'种族',city:'城市',crown:'国家',book:'法则',risk:'灾变',magic:'神力'}
 $('#brand').innerHTML=icon('globe',39)+'造物主'
@@ -54,7 +53,9 @@ function play(yes){
 function refresh(force=false){
  let date=Sim.date(w),h=Math.floor(w.hour),clock=date+h+Sim.visible(w,'sun')+Sim.visible(w,'moon')
  if(force||lastHour!==clock){
-  $('#calendar').innerHTML=icon(Sim.visible(w,'sun')?'sun':'moon',30)+'<span>'+date+'</span><span id="time">'+String(h).padStart(2,'0')+':00</span>'
+  const previous=$('#time')
+  if(previous&&!force&&dailyStamp===w.day&&lastHour.endsWith(String(Sim.visible(w,'sun'))+Sim.visible(w,'moon')))previous.textContent=String(h).padStart(2,'0')+':00'
+  else $('#calendar').innerHTML=icon(Sim.visible(w,'sun')?'sun':'moon',30)+'<span>'+date+'</span><span id="time">'+String(h).padStart(2,'0')+':00</span>'
   $('#calendar').title='天体与历法';lastHour=clock
  }
  if(force){
@@ -80,12 +81,19 @@ function dialog(html){popover.hidden=true;$('#dialogbody').innerHTML=html;if(!mo
 function closeAll(){if(modal.open)modal.close();popover.hidden=true}
 function resetWorld(next){
  w=next;tool.race=0;undo=[];speed=1;play(false);closeAll();choose('eye');Atlas.center();setZoom();redraw()
- if(auto)write('auto',Sim.encode(w))
+ if(auto)autosave()
 }
-function checkpoint(){undo.push(Sim.encode(w));if(undo.length>15)undo.shift()}
+let pendingSave
+function queueSave(){clearTimeout(pendingSave);pendingSave=setTimeout(autosave,750)}
+function checkpoint(){
+ queueSave()
+ undo.push(Sim.snapshot(w))
+ let bytes=undo.reduce((s,e)=>s+e.bytes,0)
+ while(undo.length>1&&(undo.length>15||bytes>28*1024*1024))bytes-=undo.shift().bytes
+}
 function undoAction(){
  if(!undo.length){message('还没有可撤销的操作');return}
- w=Sim.decode(undo.pop());tool.race=Math.min(tool.race,w.races.length-1);play(false);redraw();choose('eye');message('已回到上一次操作前的世界')
+ queueSave();w=Sim.decode(undo.pop());tool.race=Math.min(tool.race,w.races.length-1);play(false);redraw();choose('eye');message('已回到上一次操作前的世界')
 }
 function cityById(k){return w.cities.find(c=>c.id===Number(k))}
 function choose(key){
@@ -138,7 +146,7 @@ function inspect(x,y,c){
   s=heading(c.name,'city','observe')+'<div class="between"><span class="chip">'+eras[c.level]+'时代</span><small>'+tiles[w.t[id(c.x,c.y)]]+' · '+c.x+', '+c.y+'</small></div>'
   s+='<div class="between item"><b>'+fmt(n)+' 人</b><span>供养上限 '+fmt(cap)+'</span></div>'
   s+=c.people.map((p,j)=>p?'<div class="between item"><span class="line">'+swatch(w.races[j].color)+esc(w.races[j].name)+'</span>'+fmt(p)+'</div>':'').join('')||'<p>空城，选择「种族」投放居民。</p>'
-  if(c.country)s+=Council.badge(c)
+  if(c.country)s+=Council.badge(c)+btn('life:open:'+c.id,icon('people',20)+'本城居民簿'+glyph('next'),'block')
   if(c.z)s+='<p class="danger">丧尸 '+c.z+' 名</p>'
   for(let e of c.effects)s+='<p class="danger">'+esc(e.name)+' · 还剩 '+e.days+' 天</p>'
   if(c.level<5)s+='<p>下一时代 · '+eras[c.level+1]+'　'+Math.floor(c.tech/(14+c.level*10)*100)+'%</p><div class="meter"><span style="background:#97d4ef;width:'+clamp(c.tech/(14+c.level*10)*100,0,100)+'%"></span></div>'
@@ -152,15 +160,34 @@ function inspect(x,y,c){
 }
 function focusCity(c){if(!c)return;choose('eye');Atlas.center(c.x,clamp(c.y+13,0,H),2);setZoom();inspect(c.x,c.y,c)}
 
+// The simulation clock advances even if the browser supplies few animation frames.
+let lastTick=performance.now(),frames=0,measuredAt=0,peakDay=0,monitor=false
+function updateWorld(){
+ const now=performance.now(),dt=Math.min(.3,Math.max(0,(now-lastTick)/1000))
+ lastTick=now
+ if(!Saves.ready||!playing||modal.open||document.hidden)return
+ const prev=w.day
+ anim+=dt*Math.sqrt(speed)
+ Sim.advance(w,dt*speed*2)
+ if(prev!==w.day){
+  peakDay=Math.max(peakDay,performance.now()-now)
+  Atlas.structures(w,true)
+  if(selected&&cityById(selected)){const c=cityById(selected);inspect(c.x,c.y,c)}
+ }
+ refresh()
+}
+setInterval(updateWorld,50)
 function frame(now){
- let dt=Math.min(.2,(now-frame.last)/1000)
- if(dt<.032){requestAnimationFrame(frame);return}
+ const dt=Math.min(1,(now-frame.last)/1000)
+ if(dt<.032||document.hidden||modal.open){requestAnimationFrame(frame);return}
  frame.last=now
- if(!mutedMotion&&!document.hidden)ambient+=dt
- if(playing&&!modal.open&&!document.hidden){
-  const prev=w.day;anim+=dt*Math.sqrt(speed);Sim.advance(w,dt*speed*2)
-  if(prev!==w.day){Atlas.structures(w);if(selected&&cityById(selected)){const c=cityById(selected);inspect(c.x,c.y,c)}}
-  refresh()
+ if(!mutedMotion)ambient+=dt
+ if(monitor){
+  frames++
+  if(now-measuredAt>=2000){
+   $('#performance').textContent=(1000*frames/(now-measuredAt)).toFixed(1)+' FPS · 日结算 '+(peakDay?peakDay.toFixed(1)+' ms':'—')
+   frames=0;peakDay=0;measuredAt=now
+  }
  }
  if(dirty&&!drag){dirty=false;Atlas.bake(w)}
  if(zoneDirty){zoneDirty=false;Atlas.structures(w)}
@@ -178,12 +205,14 @@ function createDialog(){
  '<div class="note" id="modeTip">先绘制地形，设定法则，再投放种族。聚落会从氏族时代开始发展。</div>'+
  '<div id="gen">'+select('terrain','地理格局',[['continents','多块大陆'],['pangea','超级大陆'],['isles','群岛'],['atlas','艾瑟兰地貌'],['ocean','空白海洋']],'continents')+
  '<label>地图种子</label><div class="row"><input required aria-label="地图种子" name="seed" type="number" min="0" max="4294967295" value="'+Math.floor(Math.random()*1e8)+'">'+btn('shuffle',glyph('dice'),'soft','随机种子')+'</div></div>'+
+ '<div id="followDemo" hidden>'+select('followStudent','追踪一名学生',[[0,'不追踪，按默认法则演化'],[995,'洛青宁 · 13 岁'],[594,'江星寒 · 11 岁']],0)+hint('选择学生后会关闭新聚落扩张，两人在同一座城市长大。经历由模拟产生，你随时可以干预。')+'</div>'+
  '<div id="urban" hidden>'+slider('count','预建都市',3,0,6,' 座')+'</div>'+
  hint('当前世界会保留在「切换前备份」。新世界初始暂停。')+submit('生成世界')+'</form>')
 }
 function creationMode(mode){
  let f=$('#createForm');f.elements.mode.value=mode
  $$('[data-act^="mode-"]').forEach(b=>b.classList.toggle('selected',b.dataset.act==='mode-'+mode))
+ $('#followDemo').hidden=mode!=='demo'
  $('#urban').hidden=mode!=='modern';$('#gen').hidden=mode==='demo'
  $('#modeTip').textContent=({origin:'先绘制地形，设定法则，再投放种族。聚落会从氏族时代开始发展。',modern:'预建带路网和功能区的空城，或将数量设为 0 后亲手规划。现代社会默认启用全民医疗。',demo:'重建初始地貌与四座城，直接观察已有文明。'})[mode]
  f.elements.terrain.querySelector('[value=ocean]').disabled=mode==='modern'
@@ -228,7 +257,7 @@ function calendar(){
  dialog(heading('天体与历法','sun')+'<p>'+Sim.date(w)+'季 第 '+(w.day%4+1)+' 日　'+Math.floor(w.hour)+':00</p>'+grid(2,statuses)+'<div class="note">一天 24 小时，每季 4 天，一年 16 天。人口、科技、迁移与危机在午夜结算。1 倍速下，每 12 秒经过 1 天。</div>'+grid(2,[btn('step','推进一天','soft'),btn('rules','调整日月','gold')]))
 }
 function settings(){
- dialog(heading('设置与帮助','scroll')+'<p>造物主 2.0 · 诸国纪元</p>'+toggle('auto','自动保存到本机',auto)+toggle('motion','减少环境动态效果',mutedMotion)+toggle('cycle','昼夜光照变化',view.cycle)+'<h3>怎么玩</h3><p>点击地块查看环境，点击城镇查看人口及发展进度。「国家」可修改政体、干预外交、追踪人物和设定超凡阶位。人口图标打开城市名录。用「新世界」选择无人大陆或现代社会。</p><p>选好工具后点地图施放。按住空格或鼠标右键拖动平移，滚轮或双指缩放。空格暂停，数字 1–8 切换工具，Esc 返回观察，Ctrl + Z 回到干预前。</p><p>城市会从氏族发展到现代。注意粮食供给，在城市附近建设农田、医院和工业区。危机发生后可隔离城市或用神力净化。</p><p>世界只在页面前台运行。存档保存在本浏览器，可导出后移到其他设备。</p><p>再次点击当前工具可收起面板，继续在地图上使用。<a href="https://github.com/dvvdchang/dvvdchang.github.io/tree/godsim/godsim" target="_blank" rel="noopener noreferrer">查看项目源码</a></p><hr>'+btn('undo',glyph('undo')+' 撤销上次干预','block')+btn('layers',glyph('layers')+' 地图图层','block'))
+ dialog(heading('设置与帮助','scroll')+'<p>造物主 3.0 · 众生纪</p>'+toggle('auto','自动保存到本机',auto)+toggle('monitor','显示帧率和日结算耗时',monitor)+toggle('motion','减少环境动态效果',mutedMotion)+toggle('cycle','昼夜光照变化',view.cycle)+'<h3>怎么玩</h3><p>点击地块查看环境，点击城镇查看人口及发展进度。「国家」可修改政体、干预外交、追踪人物和设定超凡阶位。人口图标打开城市名录。「居民簿」里可以查看亲属、职业、修为和经历，追踪普通居民，提拔入阁或拥立为元首。用「新世界」选择无人大陆或现代社会。</p><p>选好工具后点地图施放。按住空格或鼠标右键拖动平移，滚轮或双指缩放。空格暂停，数字 1–8 切换工具，Esc 返回观察，Ctrl + Z 回到干预前。</p><p>城市会从氏族发展到现代。注意粮食供给，在城市附近建设农田、医院和工业区。危机发生后可隔离城市或用神力净化。</p><p>世界只在页面前台运行。存档保存在本浏览器，可导出后移到其他设备。</p><p>再次点击当前工具可收起面板，继续在地图上使用。<a href="https://github.com/dvvdchang/dvvdchang.github.io/tree/godsim/godsim" target="_blank" rel="noopener noreferrer">查看项目源码</a></p><hr>'+btn('undo',glyph('undo')+' 撤销上次干预','block')+btn('layers',glyph('layers')+' 地图图层','block'))
 }
 function layers(){
  const keys={labels:'城市名称与人口',clouds:'云层',roads:'城际道路',zoning:'都市建筑与分区',territory:'国家势力范围',cycle:'昼夜光照'}
@@ -236,12 +265,9 @@ function layers(){
 }
 function worldmenu(){
  popup(heading(w.name,'globe')+'<p>'+({demo:'文明世界',modern:'现代社会',origin:'从零演化'})[w.mode]+'　种子 '+w.seed+'</p>'+
- btn('rename-0','修改世界名称','block')+btn('stats','世界概览','block')+btn('gov:list','国家与人物','block')+btn('journal','世界纪事','block')+btn('create','创建新世界','block')+btn('save','存档与导入','block'),true)
+ btn('rename-0','修改世界名称','block')+btn('stats','世界概览','block')+btn('life:open','居民簿','block')+btn('gov:list','国家与人物','block')+btn('journal','世界纪事','block')+btn('create','创建新世界','block')+btn('save','存档与导入','block'),true)
 }
-function slotLabel(k){
- let raw=read(k);if(!raw)return ''
- try{let f=Sim.decode(raw);return esc(f.name)+' · '+Sim.date(f)+' · '+fmt(metrics(f).total)+' 人'}catch{return ''}
-}
+const slotLabel=Saves.label
 function saveDialog(){
  let entries=['auto','backup','1','2','3'].map((k,i)=>{
   let t=slotLabel(k)
@@ -249,10 +275,10 @@ function saveDialog(){
  })
  dialog(heading('世界存档','globe')+'<p>存档仅保存在当前浏览器，换设备前请先导出。</p>'+entries.join('')+'<hr>'+grid(2,[btn('export',glyph('download')+'导出 JSON','soft'),btn('import',glyph('upload')+'导入存档','soft')]))
 }
-function backup(){return write('backup',Sim.encode(w))}
-function saveSlot(k){const ok=write(k,Sim.encode(w));if(ok){closeAll();message('已保存到存档 '+k)}else dialog(heading('无法写入浏览器','scroll')+'<p>请导出存档后再切换世界。</p>'+btn('export','导出存档','gold'))}
-function restore(next){
- if(!backup()){
+async function saveSlot(k){const ok=await Saves.save(k);if(ok){closeAll();message('已保存到存档 '+k)}else dialog(heading('无法写入浏览器','scroll')+'<p>请导出存档后再切换世界。</p>'+btn('export','导出存档','gold'))}
+async function restore(next){
+ if(!next)throw Error('存档不存在')
+ if(!await Saves.save('backup')){
   pending=next
   dialog(heading('无法备份当前世界','scroll')+'<p>浏览器存储不可用，请先导出。直接切换会丢失尚未保存的进度。</p>'+grid(2,[btn('export','导出当前世界','soft'),btn('restoreForce','直接切换','gold')]))
   return
@@ -266,11 +292,12 @@ function exportFile(){
 }
 $('#import').onchange=async e=>{
  const f=e.target.files?.[0];if(!f)return
- try{if(f.size>1500000)throw Error();restore(Sim.decode(await f.text()))}
+ try{if(f.size>128*1024*1024)throw Error();restore(Sim.decode(await f.text()))}
  catch{dialog(heading('无法读取存档','scroll')+'<p>请选择本游戏导出的完整 JSON 存档。</p>'+btn('save','返回存档','soft'))}
  e.target.value=''
 }
 function action(a){
+ if(a.startsWith('life:'))return Residents.handle(a)
  if(a.startsWith('gov:'))return Council.handle(a)
  const [k,arg,key]=a.split('-')
  if(k==='cat'){if(arg===active&&active!=='eye'&&active!=='book'){panel.hidden=!panel.hidden;return}return choose(arg)}
@@ -282,10 +309,10 @@ function action(a){
  if(k==='lawtab')return lawTab(arg)
  if(k==='rename')return dialog(heading(+arg?'城市更名':'世界更名','scroll')+'<form id="renameForm" data-id="'+arg+'">'+field('name','名称',+arg?cityById(arg).name:w.name,+arg?10:14)+submit('保存')+'</form>')
  if(k==='load'){
-  try{restore(Sim.decode(read(arg)))}catch{closeAll();message('存档读取失败')}return
+  Saves.load(arg).then(restore).catch(()=>{closeAll();message('存档读取失败')});return
  }
  if(k==='save'&&arg){
-  if(read(arg))dialog(heading('覆盖存档 '+arg,'scroll')+'<p>将替换 '+slotLabel(arg)+'</p><div class="actions">'+btn('save','取消','soft')+btn('overwrite-'+arg,'确认覆盖','gold')+'</div>')
+  if(slotLabel(arg))dialog(heading('覆盖存档 '+arg,'scroll')+'<p>将替换 '+slotLabel(arg)+'</p><div class="actions">'+btn('save','取消','soft')+btn('overwrite-'+arg,'确认覆盖','gold')+'</div>')
   else saveSlot(arg)
   return
  }
@@ -314,7 +341,7 @@ document.addEventListener('click',e=>{
  action(a)
 })
 modal.addEventListener('click',e=>{if(e.target===modal)closeAll()})
-modal.addEventListener('close',()=>{if(active==='book'&&!modal.open)choose('eye')})
+modal.addEventListener('close',()=>{measuredAt=performance.now();frames=peakDay=0;if(active==='book'&&!modal.open)choose('eye')})
 document.addEventListener('input',e=>{
  const t=e.target
  if(t.type==='range')t.nextElementSibling.textContent=t.value+t.dataset.unit
@@ -325,7 +352,11 @@ document.addEventListener('input',e=>{
   $('#customPower').hidden=t.value!=='custom';$('#customPower input').disabled=t.value!=='custom'
  }
  if(t.type!=='checkbox'||t.closest('#rulesForm'))return
- if(t.name==='auto')auto=t.checked
+ if(t.name==='auto'){auto=t.checked;if(auto)queueSave()}
+ else if(t.name==='monitor'){
+  monitor=t.checked;$('#performance').hidden=!monitor;$('#performance').textContent='正在测量…'
+  frames=peakDay=0;measuredAt=performance.now()
+ }
  else if(t.name==='motion')mutedMotion=t.checked
  else if(Object.hasOwn(view,t.name)){view[t.name]=t.checked;Atlas.structures(w)}
  write('options',JSON.stringify({auto,mutedMotion,view}))
@@ -336,7 +367,11 @@ document.addEventListener('submit',e=>{
  if(f.id==='createForm'){
   let mode=val('mode'),options={mode,name:val('name')}
   if(mode!=='demo')Object.assign(options,{seed:num('seed'),type:val('terrain'),count:num('count'),law:mode==='modern'?{policy:'全民医疗'}:{}})
-  restore(Sim.create(options))
+  const follow=mode==='demo'&&num('followStudent')
+  if(follow)options.law={expansion:false}
+  const next=Sim.create(options)
+  if(follow)next.life.watch=follow
+  restore(next)
  }else if(f.id==='rulesForm'){
   if(val('magic')==='custom'&&!val('customName')){$('#customPower input').value='';$('#customPower input').reportValidity();return}
   checkpoint()
@@ -382,6 +417,7 @@ function apply(x,y,hit){
  if(active==='eye'){inspect(x,y,c);Atlas.flash(x,y);return}
  if(active==='race'){
   if(!c&&!dry(w.t[id(x,y)])){message('请在陆地或城市投放');return}
+  if(metrics(w).total+tool.amount>Sim.maxPopulation){message('世界已达居民存档容量上限');return}
   if(!c&&w.cities.length>=100){message('已达到 100 座城市上限');return}
   checkpoint()
   let city=Sim.spawn(w,c?.x??x,c?.y??y,tool.race,tool.amount)
@@ -389,7 +425,7 @@ function apply(x,y,hit){
  }else if(active==='city'){
   if(tool.city==='remove'){
    if(!c){message('请点击要移除的城市');return}
-   checkpoint();w.cities=w.cities.filter(b=>b!==c)
+   checkpoint();c.people.fill(0);Sim.R.losses(w,c,'随城市消失');w.cities=w.cities.filter(b=>b!==c)
    Sim.circle(c.x,c.y,12,k=>w.zones[k]=0)
    log(w,c.name+' 已被移除','risk');Sim.C.sync(w)
   }else{
@@ -403,6 +439,7 @@ function apply(x,y,hit){
   let bad=active==='risk',m=bad?tool.risk:tool.magic
   if(!c&&!['meteor','reclaim'].includes(m)){message('请点击一座城市或它的名称');return}
   checkpoint()
+  if(m==='bless'&&metrics(w).total+Math.ceil(total(c)*.28)+c.people.length>Sim.maxPopulation){message('居民存档容量不足，未施放祝福');return}
   if(m==='meteor'){
    let radius=3+Math.floor(tool.damage/9)
    Sim.circle(x,y,radius,(k,i,j)=>{w.zones[k]=0;w.t[k]=Math.hypot(i-x,j-y)<radius*.56&&!near(w,i,j,0)?0:9})
@@ -486,9 +523,12 @@ document.addEventListener('keyup',e=>{
  if(e.code==='Space'&&held){e.preventDefault();if(!panned&&!modal.open)play(!playing);held=false}
 })
 window.addEventListener('blur',()=>{held=false;drag=null;touches.clear()})
-function autosave(){if(auto&&!document.hidden&&!write('auto',Sim.encode(w))){auto=false;message('自动保存不可用，请在存档中导出 JSON')}}
-setInterval(autosave,12000)
-window.addEventListener('pagehide',()=>{if(auto)write('auto',Sim.encode(w))})
+async function autosave(){
+ if(auto&&Saves.ready&&!await Saves.save('auto')){auto=false;message('自动保存不可用，请导出 JSON 存档')}
+}
+setInterval(()=>{if(!document.hidden&&playing&&!modal.open)autosave()},12000)
+document.addEventListener('visibilitychange',()=>{lastTick=frame.last=performance.now();if(document.hidden)autosave()})
+window.addEventListener('pagehide',()=>{if(!document.hidden)autosave()})
 try{
  let o=JSON.parse(read('options'))
  if(o){
@@ -498,3 +538,5 @@ try{
  }
 }catch{}
 
+
+Saves.init().finally(()=>{document.body.inert=false})

@@ -2,9 +2,9 @@
 const Atlas=(()=>{
 'use strict'
 const {W,H,N,id,dry,hash,noise,clamp,total,dominant}=Sim,S=4
-function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;return c}
-const land=surface(W*S,H*S),layer=surface(W*S,H*S)
-const root=document.querySelector('#world'),ctx=root.getContext('2d',{alpha:false})
+function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d',{willReadFrequently:true});return c}
+const land=surface(W*S,H*S),layer=surface(W*S,H*S),night=surface(W*S,H*S)
+const root=document.querySelector('#world'),ctx=root.getContext('2d',{alpha:false,willReadFrequently:true})
 const cam={x:W/2,y:H/2,z:1},v={width:0,height:0,scale:1,ratio:1}
 let banners=[],floating=[],ships=[],cursor=null,lights=[]
 const view={labels:true,clouds:true,cycle:true,roads:true,zoning:true,territory:false}
@@ -163,7 +163,13 @@ function building(g,u,b,x,y,z,s){
  box(g,z===4?'#e4494e':'#e4e8e5',u,b-h+4,4,2)
  for(let j=3;j<h-2;j+=3)box(g,q<.65?'#e6d696':'#486982',u+1,b-h+4+j,2,1)
 }
-function structures(w){
+// Rebuild buildings and the night overlay only when their appearance changes.
+let layout=''
+function structures(w,daily=false){
+ stampKey=''
+ const key=w.cities.map(c=>[c.id,c.level,!!c.z,!!total(c),c.age>1,c.level===5?0:Math.min(13,Math.floor(total(c)/350))].join(',')).join('|')
+ if(daily&&key===layout)return
+ layout=key
  const g=layer.getContext('2d');g.imageSmoothingEnabled=false
  g.clearRect(0,0,layer.width,layer.height);lights=[]
  if(view.roads){
@@ -202,6 +208,14 @@ function structures(w){
   if(c.level<2)stamp(g,hut,x,y+1,1.2)
   else stamp(g,castle,x,y+1,c.level===2?1.05:1.38)
  }
+ const ng=night.getContext('2d')
+ ng.clearRect(0,0,night.width,night.height)
+ for(const c of w.cities)if(total(c)&&!c.z){
+  const glow=ng.createRadialGradient(c.x*S,c.y*S,0,c.x*S,c.y*S,c.level===5?58:39)
+  glow.addColorStop(0,'#ffbe6252');glow.addColorStop(1,'#ffac4200')
+  ng.fillStyle=glow;ng.fillRect(c.x*S-60,c.y*S-60,120,120)
+ }
+ for(const [a,b] of lights)box(ng,'#ffe98d',a,b,2,2)
 }
 function cloud(s){
  let can=surface(94,36),g=can.getContext('2d')
@@ -215,6 +229,12 @@ function cloud(s){
  return can
 }
 const clouds=Array.from({length:6},(_,i)=>cloud(829+i*23))
+const shadows=clouds.map(img=>{
+ const shade=surface(img.width,img.height),g=shade.getContext('2d')
+ g.drawImage(img,0,0);g.globalCompositeOperation='source-in'
+ g.fillStyle='#151d28';g.fillRect(0,0,img.width,img.height)
+ return shade
+})
 function drawPeople(c,color,time){
  const n=Math.min(12,Math.ceil(total(c)/108)+1)
  for(let j=0;j<n&&total(c);j++){
@@ -223,7 +243,7 @@ function drawPeople(c,color,time){
   box(ctx,'#293136',x,y,3,4);box(ctx,color,x,y+1,2,2);box(ctx,'#ffe1aa',x,y-1,2,2)
  }
 }
-function label(w,c,time){
+function label(w,c,time,ctx){
  const living=total(c),alarm=!!(c.z||c.effects.length)
  const state=Sim.C.nation(w,c.country)
  const color=alarm?'#ff8066':!living?'#d9e3ed':state?.color||w.races[dominant(c)].color
@@ -246,6 +266,22 @@ function label(w,c,time){
  if(state?.capital===c.id){ctx.drawImage(Ink.art.crown,left-3,-8,18,16)}else{box(ctx,'#f7ebba',left,-6,1.5,13);box(ctx,color,left+1,-6,10,7);box(ctx,color,left+8,-4,5,6);box(ctx,'#ffffff80',left+1,-6,7)}
  ctx.textBaseline='middle';ctx.fillStyle='#fffdf1';ctx.font='bold '+s+'px "Microsoft YaHei",sans-serif';ctx.fillText(text,left+19,1)
  ctx.fillStyle=color;ctx.font='bold '+(s-1)+'px Arial';ctx.fillText(pop,A-len-9,1);ctx.restore()
+}
+const captions=surface(1,1)
+let stampKey=''
+function drawLabels(w,time){
+ const key=[v.width,v.height,v.ratio,cam.x,cam.y,cam.z,view.territory,w.day,w.cities.length].join('/')
+ if(key!==stampKey){
+  if(captions.width!==root.width||captions.height!==root.height){
+   captions.width=root.width;captions.height=root.height
+  }
+  const g=captions.getContext('2d')
+  g.setTransform(v.ratio,0,0,v.ratio,0,0);g.clearRect(0,0,v.width,v.height);g.imageSmoothingEnabled=false
+  banners=[]
+  for(const c of w.cities)label(w,c,time,g)
+  stampKey=key
+ }
+ ctx.drawImage(captions,0,0,v.width,v.height)
 }
 function draw(w,time,ambient){
  const [x,y]=screen(0,0),k=v.scale/S
@@ -297,7 +333,7 @@ function draw(w,time,ambient){
   spots.forEach(([a,b],i)=>{
    const px=((a+ambient*(.46+i*.068)+28)%(W+56)-28)*S,py=b*S
    const size=[1.25,.78,1.2,.67,1.1,1.42][i]
-   ctx.globalAlpha=.16;ctx.filter='brightness(0.1)';stamp(ctx,clouds[i],px+9,py+17,size);ctx.filter='none'
+   ctx.globalAlpha=.16;stamp(ctx,shadows[i],px+9,py+17,size)
    ctx.globalAlpha=.89;stamp(ctx,clouds[i],px,py,size)
   })
   ctx.globalAlpha=1
@@ -307,16 +343,12 @@ function draw(w,time,ambient){
   const hr=(w.hour-w.law.rise+24)%24,sun=Sim.visible(w,'sun'),moon=Sim.visible(w,'moon')
   if(!sun){ctx.fillStyle=moon?'#10194e58':'#0a123a7d';ctx.fillRect(0,0,v.width,v.height)
    ctx.save();ctx.translate(x,y);ctx.scale(k,k)
-   for(let c of w.cities)if(total(c)&&!c.z){
-    let glow=ctx.createRadialGradient(c.x*S,c.y*S,0,c.x*S,c.y*S,c.level===5?58:39)
-    glow.addColorStop(0,'#ffbe6252');glow.addColorStop(1,'#ffac4200');ctx.fillStyle=glow;ctx.fillRect(c.x*S-60,c.y*S-60,120,120)
-   }
-   for(let [a,b] of lights)box(ctx,'#ffe98d',a,b,2,2)
+   ctx.drawImage(night,0,0)
    ctx.restore()}
   else if((hr<1||hr>w.law.sun-1)&&w.law.sun<24){ctx.fillStyle='#ff944820';ctx.fillRect(0,0,v.width,v.height)}
  }
- banners=[]
- if(view.labels)for(let c of w.cities)label(w,c,time)
+ if(view.labels)drawLabels(w,time)
+ else {banners=[];stampKey=''}
  if(cursor){
   let [cx,cy]=screen(cursor.x+.5,cursor.y+.5)
   ctx.beginPath();ctx.arc(cx,cy,Math.max(5,(cursor.r+.5)*v.scale),0,Math.PI*2)

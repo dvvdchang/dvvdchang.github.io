@@ -293,6 +293,7 @@ function canvas(rows,pal={},stroke=true){
  return can
 }
 const art=Object.fromEntries(Object.entries(sprites).map(([k,v])=>[k,canvas(v)]))
-function icon(k,size=22){return '<img alt="" class="pixel" draggable="false" width="'+size+'" height="'+size+'" src="'+art[k].toDataURL()+'">'}
+const urls=Object.fromEntries(Object.entries(art).map(([k,v])=>[k,v.toDataURL()]))
+function icon(k,size=22){return '<img alt="" class="pixel" draggable="false" width="'+size+'" height="'+size+'" src="'+urls[k]+'">'}
 return {canvas,art,icon}
 })()

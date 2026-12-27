@@ -1,7 +1,7 @@
 /* 造物主 — deterministic terrain and settlement simulation. No browser dependencies. */
 const Sim = (()=>{
 'use strict'
-const W=360,H=216,N=W*H
+const W=360,H=216,N=W*H,maxPopulation=1500000
 const tiles=['深海','浅海','沙滩','草原','森林','山地','雪原','沙漠','河流','荒土']
 const zones=['自然','住宅','商业','工业','医院','农田','道路','公园']
 const eras=['氏族','村落','城邦','王国','工业','现代']
@@ -112,7 +112,7 @@ function found(w,x,y,race=-1,n=0,modern=false,name='',level=0){
  let c={country:0,id:++w.serial,x,y,name:name||names[w.serial-1]||'新城 '+w.serial,people:w.races.map((_,k)=>k===race?n:0),level:modern?5:level,tech:0,z:0,effects:[],power:0,food:100,cap:0,cool:10,age:0}
  w.cities.push(c)
  if(modern)plan(w,c)
- if(n&&w.civ)C.sync(w)
+ if(n&&w.civ){R.arrive(w,c);C.sync(w)}
  log(w,c.name+(modern?' 完成城市规划':n?' 建立了新聚落':' 奠基'),'town',c.id)
  return c
 }
@@ -126,7 +126,7 @@ function plan(w,c){
 }
 function spawn(w,x,y,r,n){
  const c=near(w,x,y,12)
- if(c){c.people[r]+=n; C.sync(w);log(w,n+' 名'+w.races[r].name+' 加入'+c.name,'race',c.id);return c}
+ if(c){c.people[r]+=n;R.arrive(w,c);C.sync(w);log(w,n+' 名'+w.races[r].name+' 加入'+c.name,'race',c.id);return c}
  return found(w,x,y,r,n,w.mode==='modern')
 }
 function create({seed=4371,name='艾瑟兰',type='atlas',mode='demo',count=3,law={}}={}){
@@ -145,7 +145,7 @@ function create({seed=4371,name='艾瑟兰',type='atlas',mode='demo',count=3,law
    w.events=[];log(w,'四大文明在'+w.name+'定居','race',1);log(w,'霜石堡进入王国时代','town',3);log(w,'晨曦城人口突破千人','people',1)
   }
  }
- C.sync(w,true)
+ C.sync(w,true);R.init(w)
  return w
 }
 function metrics(w){
@@ -178,7 +178,8 @@ function event(w,c,kind,name,damage,days,spread=0){
   c.effects=c.effects.filter(e=>e.name!==name).slice(-5)
   c.effects.push({kind,name,damage,days,spread})
  }
- if(kind==='zombie'&&!total(c))C.sync(w)
+ if(kind==='zombie'){R.losses(w,c,'在丧尸危机中失踪');C.sync(w)}
+ if(kind==='bless')R.arrive(w,c)
  log(w,c.name+' · '+name,kind==='cure'||kind==='bless'?'world':'risk',c.id)
 }
 function remove(c,n){
@@ -187,7 +188,7 @@ function remove(c,n){
 }
 function day(w){
  w.day++
- let l=w.law
+ let l=w.law,space=maxPopulation-metrics(w).total
  for(const c of [...w.cities]){
   const before=total(c),r=w.races[dominant(c)],a=resources(w,c)
   c.cap=a.cap;c.age++;c.cool--;c.food=Math.round(100*a.cap/Math.max(1,before))
@@ -212,22 +213,31 @@ function day(w){
    if(!--e.days)log(w,c.name+' 的'+e.name+'已结束','town',c.id)
   }
   c.effects=c.effects.filter(e=>e.days>0)
+  if(total(c)<before)R.losses(w,c,c.z?'在丧尸危机中失踪':'殒于灾变')
+  R.tick(w,c)
   let now=total(c)
   if(now){
    const pressure=1-now/a.cap
-   let rate=pressure>0?.105*pressure*state.birth*l.birth/100*(1+(l.bonus==='繁衍'?energy*.8:0))*(l.policy==='鼓励生育'?1.4:1)*(l.quarantine?.75:1):Math.max(-.21,pressure*.052)
-   c.people=c.people.map((p,i)=>!p?0:Math.max(0,Math.floor(p*(1+rate*(rate>0?w.races[i].growth/100:1))+dice(w))))
+   let rate=pressure>0?.014*pressure*state.birth*l.birth/100*(1+(l.bonus==='繁衍'?energy*.8:0))*(l.policy==='鼓励生育'?1.4:1)*(l.quarantine?.75:1):Math.max(-.21,pressure*.052)
+   for(let i=0;i<c.people.length;i++){
+    const p=c.people[i]
+    if(!p)continue
+    const delta=Math.max(-p,Math.floor(p*rate*(rate>0?w.races[i].growth/100:1)+dice(w)))
+    if(delta>0){R.grow(w,c,i,Math.min(delta,space));space-=c.people[i]-p}
+    else c.people[i]+=delta
+   }
+   if(total(c)<now)R.losses(w,c,'因粮食短缺离世')
    if(c.level<5){
     c.tech+=(1+Math.log2(1+now)/6+a.zone[2]*.012+a.zone[3]*.024+a.market*.2)*state.research*l.science/100*(1+(l.bonus==='启智'?energy*.8:0))*r.wisdom/100*(l.policy==='科技优先'?1.65:1)
     if(c.tech>=14+c.level*10){c.tech=0;c.level++;log(w,c.name+' 迈入'+eras[c.level]+'时代','town',c.id);if(c.level===5&&!w.zones[id(c.x,c.y)])plan(w,c)}
    }
-   if(c.level>=1&&l.expansion&&!l.quarantine&&!c.z&&now>Math.max(235,a.cap*.56)&&c.cool<=0&&w.cities.length<40){
+   if(c.level>=1&&l.expansion&&!l.quarantine&&!c.z&&now>Math.max(235,a.cap*.32)&&c.cool<=0&&w.cities.length<40){
     for(let i=0;i<18;i++){
      let ang=dice(w)*Math.PI*2,d=28+dice(w)*25,x=Math.round(c.x+Math.cos(ang)*d),y=Math.round(c.y+Math.sin(ang)*d)
      if(!inside(x,y)||![3,4,7].includes(w.t[id(x,y)])||near(w,x,y,28))continue
-     let migrants=c.people.map(p=>Math.floor(p*.16))
+
      let b=found(w,x,y,-1,0,c.level===5,'',Math.max(0,c.level-1))
-     if(b){c.people=c.people.map((p,i)=>p-migrants[i]);b.people=migrants;b.country=c.country;c.cool=28}
+     if(b){R.move(w,c,b);b.country=c.country;c.cool=28}
      break
     }
    }
@@ -238,12 +248,18 @@ function day(w){
  C.tick(w)
 }
 function advance(w,hours){w.hour+=hours;while(w.hour>=24){w.hour-=24;day(w)}}
-function encode(w){return JSON.stringify({...w,t:Array.from(w.t).join(''),zones:Array.from(w.zones).join('')})}
+function body(w){return {...w,t:w.t.join(''),zones:w.zones.join('')}}
+function encode(w){return JSON.stringify({...body(w),rows:R.pack(w,false)})}
+function snapshot(w){
+ const core=JSON.stringify(body(w)),rows=R.pack(w,true)
+ return {core,rows,bytes:core.length*2+rows.flat().reduce((s,a)=>s+(a?.byteLength||0),0)}
+}
 function decode(raw){
- if(typeof raw!=='string'||raw.length>1000000)throw Error('无效存档')
- const w=JSON.parse(raw),ok=q=>{if(!q)throw Error('存档内容不完整或版本不符')}
+ const binary=typeof raw!=='string',core=binary?raw?.core:raw
+ if(typeof core!=='string'||core.length>128*1024*1024)throw Error('无效存档')
+ const w=JSON.parse(core),ok=q=>{if(!q)throw Error('存档内容不完整或版本不符')}
  const str=(v,n=32)=>typeof v==='string'&&v.length<=n,integer=(n,m=1e8)=>Number.isInteger(n)&&n>=0&&n<=m
- ok([1,2].includes(w.version)&&str(w.name)&&integer(w.seed,4294967295)&&integer(w.rng,4294967295)&&integer(w.serial)&&integer(w.day)&&Number.isFinite(w.hour)&&w.hour>=0&&w.hour<24)
+ ok([1,2,3].includes(w.version)&&str(w.name)&&integer(w.seed,4294967295)&&integer(w.rng,4294967295)&&integer(w.serial)&&integer(w.day)&&Number.isFinite(w.hour)&&w.hour>=0&&w.hour<24)
  ok(str(w.t,N)&&w.t.length===N&&/^\d+$/.test(w.t)&&str(w.zones,N)&&w.zones.length===N&&/^[0-7]+$/.test(w.zones))
  ok(['demo','modern','origin'].includes(w.mode))
  ok(Array.isArray(w.cities)&&w.cities.length<=100&&Array.isArray(w.races)&&w.races.length>0&&w.races.length<=12)
@@ -259,11 +275,17 @@ function decode(raw){
  for(let e of w.events)ok(str(e.msg,200)&&['race','world','risk','people','town','crown','magic'].includes(e.kind)&&str(e.time,64)&&integer(e.day)&&integer(e.city))
  w.t=Uint8Array.from(w.t);w.zones=Uint8Array.from(w.zones)
  ok(new Set(w.cities.map(c=>c.id)).size===w.cities.length)
+ if(w.version<3)delete w.life
  if(w.version===1){delete w.civ;w.version=2;for(const c of w.cities)c.country=0;C.sync(w,true)}
  C.validate(w,ok,str,integer)
+ ok(metrics(w).total<=maxPopulation)
+ if(w.version===3)R.unpack(w,binary?raw.rows:w.rows,ok,integer,str)
+ else R.init(w)
+ delete w.rows
  return w
 }
-const C=(typeof module!=='undefined'?require('./civil.js'):Civilization)({total,dominant,log,remove,dist,hash,clamp})
-return {C,W,H,N,tiles,zones,eras,seasons,palette,races,laws,clamp,id,inside,dry,dist,total,dominant,date,visible,hash,noise,circle,log,near,nearestLand,found,spawn,plan,create,metrics,resources,event,advance,encode,decode}
+const R=(typeof module!=='undefined'?require('./residents.js'):Households)({hash,log})
+const C=(typeof module!=='undefined'?require('./civil.js'):Civilization)({total,dominant,log,remove,dist,hash,clamp,R})
+return {C,R,snapshot,maxPopulation,W,H,N,tiles,zones,eras,seasons,palette,races,laws,clamp,id,inside,dry,dist,total,dominant,date,visible,hash,noise,circle,log,near,nearestLand,found,spawn,plan,create,metrics,resources,event,advance,encode,decode}
 })()
 if(typeof module!=='undefined')module.exports=Sim

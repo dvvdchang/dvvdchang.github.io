@@ -229,3 +229,56 @@ a{color:var(--gold);text-underline-offset:3px} #tools button span{white-space:no
 @media(min-width:601px) and (max-width:780px){#tracker{top:116px}}
 @media(max-width:400px){.time-step small{font-size:.72rem}.time-step .soft{padding-inline:5px}}
 @media(min-width:961px) and (max-width:1040px){#tools button{width:56px}}
+
+/* 众生纪 */
+#registry{position:absolute;left:var(--edge);top:calc(var(--edge) + 118px);border-radius:10px;color:var(--gold);padding:7px 12px}
+#registry:hover{border-color:var(--gold)}
+#findPeople .row input{margin:0;min-width:0}
+#findPeople label{min-width:0}
+.ledgerCounts{padding:13px 0 7px}
+.face{width:43px;height:43px;flex:none;background:linear-gradient(#415977,#273a52);border:1px solid #54718d;border-radius:8px}
+.citizen{width:100%;text-align:left;gap:12px;justify-content:flex-start;display:flex;padding:9px 6px;border-bottom:1px solid var(--line)}
+.citizen small{font-size:.81rem;color:var(--dim);font-weight:400;display:block}
+.citizen b{font-size:1rem}
+.citizen .occupation{margin-left:auto;color:#dbedff}
+.citizen .chip{min-width:50px;text-align:center}
+.citizen svg:last-child{height:16px;color:var(--dim)}
+.paths button{font-size:.85rem;color:var(--gold);padding:3px}
+.profile .face{width:64px;height:64px}
+.profile b,.profile small{overflow-wrap:anywhere}
+.merit{margin-top:10px}
+.house{display:grid;grid-template-columns:72px 1fr;align-items:baseline;padding:6px 0;gap:6px;border-bottom:1px solid var(--line)}
+.house .kin{font-size:.87rem;background:#31455d;padding:4px 8px;margin:2px 5px 2px 0;color:#e1f1ff}
+.house .kin:hover{background:#465f7c}
+.timeline{margin:0 0 0 6px;border-left:1px solid #627389}
+.timeline>div{position:relative;padding:6px 0 6px 15px;display:flex;gap:12px;align-items:center;font-size:.88rem}
+.timeline>div:before{content:"";position:absolute;background:#ffd37b;width:7px;height:7px;left:-4px;border-radius:50%}
+.timeline small{flex:none;min-width:90px}
+@media(max-width:780px),(max-height:540px){
+ #registry{top:calc(var(--edge) + 100px);padding:5px 9px;font-size:.81rem}
+}
+@media(max-width:510px){
+ .citizen{gap:6px;padding:8px 0;white-space:normal}
+ .face{width:34px;height:34px}
+ .citizen small{font-size:.74rem}
+ .citizen .occupation{font-size:.8rem;flex:none}
+ .citizen .chip{font-size:.78rem;min-width:39px;max-width:70px;padding:3px}
+ .citizen svg:last-child{display:none}
+ .profile .face{width:48px;height:48px}
+ .profile b{font-size:1rem}
+ .profile small{font-size:.78rem}
+ #modal:has(.profile) .grid button{padding-inline:3px;font-size:.8rem}
+ #findPeople .row{gap:5px}
+ #findPeople .row button{padding:7px}
+ #findPeople .row input{font-size:.78rem}
+}
+#performance{position:absolute;left:var(--edge);top:calc(var(--edge) + 168px);padding:6px 10px;border-radius:8px;font:12px/1.6 monospace;color:#b5f8d7;pointer-events:none}
+.profile~.hint{margin-bottom:10px}
+@media(max-width:780px),(max-height:540px){#performance{top:calc(var(--edge) + 146px)}}
+
+@media(max-width:470px){
+ .lifeTime{display:block}
+ .lifeTime .row{margin-top:4px;justify-content:space-between}
+ .lifeTime button{flex:1}
+}
+.house small+small{margin-left:10px}
