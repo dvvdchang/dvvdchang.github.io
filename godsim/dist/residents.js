@@ -1,7 +1,7 @@
 /* One dense register per city and species. Stable ids survive swaps and moves.
    Age and names are derived on demand. Only active slots go into snapshots. */
-function Households({hash,log}){
- const BORN=1,A=2,B=3,SPOUSE=4,WORK=5,XP=6,FAME=7,BABY=8,START=9,LAST=10,LEN=15
+function Households({hash,log,Soc}){
+ const BORN=1,A=2,B=3,SPOUSE=4,WORK=5,XP=6,FAME=7,BABY=8,START=9,LAST=10,LEN=Soc.LEN
  const jobs=['幼儿','学生','农夫','工匠','商人','医师','卫兵','教师','工程师','研究员','巡官','议事员','退隐']
  const temper=['果敢','好奇','温和','沉静','机敏','执着','谨慎','外向']
  const family='秦沈林陆叶楚江周顾程夏洛云苏黎慕燕白萧陈宁许杜姜杨李赵凌贺柳温韩徐方陶谢唐魏齐熊钟安段卫金盛邵宋丁何许罗冯郑'
@@ -11,7 +11,7 @@ function Households({hash,log}){
  const nature=(w,id)=>Math.floor(pick(w,id,1)*temper.length)
  const talent=(w,id)=>25+Math.floor(pick(w,id,2)*76)
  // The low byte of WORK is the job, the high bytes retain a family name across generations.
- const surname=(w,id,word)=>w.life.names[id]?.[0]||(word>>>8?String.fromCharCode(word>>>8):family[Math.floor(pick(w,id,3)*family.length)])
+ const surname=(w,id,word)=>w.life.names[id]?.[0]||((word>>>8)&65535?String.fromCharCode((word>>>8)&65535):family[Math.floor(pick(w,id,3)*family.length)])
  const name=(w,id,word)=>w.life.names[id]||surname(w,id,word)+given[Math.floor(pick(w,id,4)*given.length)]+given[Math.floor(pick(w,id,5)*given.length)]
  const groups=c=>c.register||[]
  function bucket(c,r){
@@ -37,7 +37,7 @@ function Households({hash,log}){
    const list=w.life.journal||(w.life.journal=[])
    list.unshift([w.day,code]);if(list.length>48)list.pop()
   }
-  d.copyWithin(i+LAST+1,i+LAST,i+LEN-1)
+  d.copyWithin(i+LAST+1,i+LAST,i+14)
   d[i+LAST]=w.day*64+code
  }
  function profession(w,c,id,years){
@@ -71,6 +71,7 @@ function Households({hash,log}){
   d[k+A]=d[i];d[k+B]=d[j];d[k+START]=g.c.id
   const parent=pick(w,id,13)<.5?i:j
   d[k+WORK]=(surname(w,d[parent],d[parent+WORK]).charCodeAt(0)<<8)|profession(w,g.c,id,years)
+  Soc.child(w,d,k,i,j,parent,years,talent(w,id))
   // Upper four bits count children. The other bits store the next eligible day.
   const next=years?0:w.day+32+Math.floor(pick(w,id,181)*33)
   for(const offset of [i,j])d[offset+BABY]=(((d[offset+BABY]>>>28)+1)<<28)|next
@@ -90,6 +91,7 @@ function Households({hash,log}){
    d[i+XP]=Math.floor((p?.xp||0)*100)
    d[i+FAME]=Math.floor(pick(w,id,9)*25)
    if(p)w.life.names[id]=p.name
+   Soc.seed(w,d,i,p?.talent??talent(w,id))
    mark(w,d,i,3);count--
    return i
   }
@@ -106,19 +108,22 @@ function Households({hash,log}){
   }
  }
  function init(w){
-  w.version=3
+  w.version=4
   w.life={serial:w.civ.nextPerson,names:{},alumni:{},births:0,deaths:0,appointments:0,watch:0,memorial:null}
   const all=w.civ.states.flatMap(n=>n.court)
   for(const c of w.cities)c.people.forEach((n,r)=>{
    if(n)settlers(w,bucket(c,r),n,all.filter(p=>p.home===c.id&&p.race===r))
   })
   for(const p of all)if(!locate(w,p.id))p.regent=true
+  for(const n of w.civ.states){delete n.soc;Soc.reign(w,n)}
  }
  function arrive(w,c){
   c.people.forEach((n,r)=>{
    const g=bucket(c,r)
    if(n>g.pos.size)settlers(w,g,n-g.pos.size)
   })
+  const state=w.civ.states.find(n=>n.id===c.country)
+  if(state?.soc?.bans)Soc.enforce(w,state,c)
  }
  function describe(w,id){
   const entry=locate(w,id)
@@ -126,9 +131,9 @@ function Households({hash,log}){
   const {g,i,d,c,r}=entry,p=court(w,id),n=w.civ.states.find(n=>n.id===c.country)
   const person={id,name:p?.name||name(w,id,d[i+WORK]),age:age(w,d,i),city:c.id,race:r,
    parents:[d[i+A],d[i+B]].filter(Boolean),partner:d[i+SPOUSE],born:d[i+BORN]|0,origin:d[i+START],
-   job:d[i+WORK]&255,office:p?.job??-1,temper:temper[nature(w,id)],talent:p?.talent??talent(w,id),
+   job:d[i+WORK]&255,office:p?.job??-1,temper:temper[nature(w,id)],talent:p?.talent??(d[i+WORK]>>>24),
    fame:d[i+FAME],xp:p?.xp??d[i+XP]/100,nation:n?.id||0,events:[],story:p?.story||w.life.alumni[id]?.story||[]}
-  for(let m=i+LAST;m<i+LEN;m++)if(d[m])person.events.push([Math.floor(d[m]/64),d[m]%64])
+  for(let m=i+LAST;m<i+15;m++)if(d[m])person.events.push([Math.floor(d[m]/64),d[m]%64])
   if(w.life.watch===id&&w.life.journal?.length>person.events.length)person.events=w.life.journal.slice()
   return person
  }
@@ -147,8 +152,9 @@ function Households({hash,log}){
    w.life.memorial={...p,dead:true,why,day:w.day}
    log(w,p.name+' · '+why,'people',g.c.id)
   }
+  Soc.death(w,g,i)
   if(spouse){
-   const other=locate(w,spouse)
+   const other=g.pos.has(spouse)?{d,i:g.pos.get(spouse)}:locate(w,spouse)
    if(other){other.d[other.i+SPOUSE]=0;mark(w,other.d,other.i,4)}
   }
   if(reduce)g.c.people[g.r]--
@@ -191,15 +197,16 @@ function Households({hash,log}){
   c.people[r]+=made
  }
  // One slice per day. A full round takes one calendar year.
- function tick(w,c){
+ function tick(w,c,officers){
+  const n=w.civ.states.find(x=>x.id===c.country)
   const fighting=Object.values(w.civ.pairs).some(v=>v.status==='交战'&&(v.a===c.country||v.b===c.country))
-  const officers=new Set(w.civ.states.flatMap(n=>n.court.map(p=>p.id)))
+
   for(const g of groups(c))if(g){
    const d=g.d,magic=w.law.magic==='无超凡力量'?0:c.power*w.races[g.r].power/10000
    for(let i=(w.day%16)*LEN;i<g.pos.size*LEN;i+=16*LEN){
     const id=d[i]
     if(officers.has(id))continue
-    const years=age(w,d,i),trait=nature(w,id),gift=talent(w,id)
+    const years=age(w,d,i),trait=nature(w,id),gift=d[i+WORK]>>>24
     if(years>=63+Math.floor(pick(w,id,14)*28)+(trait===3?12:0)){
      death(w,g,i,'寿终');continue
     }
@@ -225,14 +232,15 @@ function Households({hash,log}){
     if(years>=18&&years<=50&&!d[i+SPOUSE]){
      for(let k=0;k<12;k++){
       const j=Math.floor(hash(w.seed+k,id,w.day)*g.pos.size)*LEN
-      if(i===j||d[j+SPOUSE]||age(w,d,j)<18||age(w,d,j)>52||Math.abs(years-age(w,d,j))>13)continue
-      if(d[i+A]&&(d[i+A]===d[j+A]||d[i+A]===d[j+B]||d[i+B]===d[j+A]||d[i+B]===d[j+B]))continue
+      if(i===j||d[j+SPOUSE]||age(w,d,j)>52||Math.abs(years-age(w,d,j))>13)continue
+      if(!Soc.canMarry(w,{g,d,i},{g,d,i:j}))continue
       marry(w,g,i,j);break
      }
     }
+    const training=Soc.annual(w,g,i,years,n,fighting)
     if(years>=10&&magic&&d[i+XP]<100000){
      const amount=magic*(gift/100)**3*(trait===4?1.6:1)*(job===9?1.4:1)
-     train(w,d,i,Math.round(amount*1520))
+     train(w,d,i,Math.round(amount*1520*training))
     }
    }
   }
@@ -287,7 +295,7 @@ function Households({hash,log}){
     const id=d[i],years=age(w,d,i)
     if(years<18||years>=67||d[i+FAME]<threshold||occupied.has(id))continue
     const fit=job===1?[6,10].includes(d[i+WORK]&255):[7,9,11].includes(d[i+WORK]&255)
-    const value=d[i+FAME]*.3+talent(w,id)+(fit?20:0)+hash(w.seed,id,w.day)*40
+    const value=d[i+FAME]*.3+(d[i+WORK]>>>24)+(fit?20:0)+hash(w.seed,id,w.day)*40
     if(value>score){score=value;best=id}
    }
   }
@@ -327,7 +335,7 @@ function Households({hash,log}){
     const id=d[i]
     if(filter==='adult'&&(age(w,d,i)<18||occupied.has(id)))continue
     if(filter==='child'&&age(w,d,i)>=18)continue
-    if(filter==='talent'&&talent(w,id)<95)continue
+    if(filter==='talent'&&(d[i+WORK]>>>24)<95)continue
     if(filter==='power'&&(w.law.magic==='无超凡力量'||!w.civ.ceiling||(courtXP(occupied,w,id,d[i+XP])<3000)))continue
     if(filter==='fame'&&d[i+FAME]<52)continue
     if(s&&String(id)!==s&&!((occupied.has(id)&&court(w,id)?.name)||name(w,id,d[i+WORK])).includes(s)&&!jobs[d[i+WORK]&255].includes(s))continue
@@ -367,18 +375,23 @@ function Households({hash,log}){
     const src=rows[k][r]
     if(!n){ok(src===null);return}
     const g=bucket(c,r)
+    const stride=w.version===3?15:LEN
     if(typeof src==='string'){
-     ok(src.length===n*LEN*4/3*4)
+     ok(src.length===n*stride*4/3*4)
      const raw=atob(src)
      const bytes=new Uint8Array(raw.length)
      for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i)
      g.d=new Uint32Array(bytes.buffer)
     }else{ok(src instanceof Uint32Array);g.d=src}
+    ok(g.d.length===n*stride)
+    if(stride!==LEN){
+     const old=g.d;g.d=new Uint32Array(n*LEN)
+     for(let i=0;i<n;i++)g.d.set(old.subarray(i*stride,(i+1)*stride),i*LEN)
+    }
     const d=g.d
-    ok(d.length===n*LEN)
     for(let i=0;i<d.length;i+=LEN){
      const id=d[i]
-     ok(id&&id<=l.serial&&!seen.has(id)&&age(w,d,i)>=0&&age(w,d,i)<=200&&d[i+A]<id&&d[i+B]<id&&d[i+SPOUSE]!==id&&(d[i+WORK]&255)<jobs.length&&d[i+WORK]<16777216&&d[i+XP]<=100000)
+     ok(id&&id<=l.serial&&!seen.has(id)&&age(w,d,i)>=0&&age(w,d,i)<=200&&d[i+A]<id&&d[i+B]<id&&d[i+SPOUSE]!==id&&(d[i+WORK]&255)<jobs.length&&d[i+XP]<=100000)
      seen.add(id);g.pos.set(id,i)
     }
     for(let i=0;i<d.length;i+=LEN)if(d[i+SPOUSE])ok(d[g.pos.get(d[i+SPOUSE])+SPOUSE]===d[i])
@@ -389,6 +402,6 @@ function Households({hash,log}){
    ok(p.regent===true&&!e||e&&p.home===e.c.id&&p.race===e.r&&e.c.country===n.id)
   }
  }
- return {init,arrive,grow,move,civilian,tick,losses,leave,describe,relatives,locate,candidate,appoint,list,gift,jobs,pack,unpack,limits}
+ return {mark,marry,talent,surname,init,arrive,grow,move,civilian,tick,losses,leave,describe,relatives,locate,candidate,appoint,list,gift,jobs,pack,unpack,limits}
 }
 if(typeof module!=='undefined')module.exports=Households

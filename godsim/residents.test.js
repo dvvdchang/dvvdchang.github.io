@@ -97,7 +97,7 @@ test('disabling powers stops practice and gifts, even after undo and reload',()=
 test('forged, incomplete and duplicate resident records cannot be imported',()=>{
  const w=S.create()
  let t=S.snapshot(w)
- t.rows[0][0][15]=t.rows[0][0][0]
+ t.rows[0][0][S.Soc.LEN]=t.rows[0][0][0]
  assert.throws(()=>S.decode(t))
  t=S.snapshot(w);t.rows[0][0][4]=9999999
  assert.throws(()=>S.decode(t))

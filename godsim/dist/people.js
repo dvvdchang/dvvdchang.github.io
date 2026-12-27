@@ -49,7 +49,7 @@ const Residents=(()=>{
  }
  function history(r){
   const words={1:'与伴侣成家',2:'迎来孩子',3:'在'+(cityById(r.origin)?.name||'旧城')+'定居',4:'伴侣离世',5:'迁往新城',6:'加入守军，因战功获赏',7:'在灾变中救助邻里',8:'随商队远行，开拓商路',9:'救治一位重症病人',10:'改进耕种方法，获得丰收',11:'建成新的工坊',12:'撰写学术手稿',13:'为邻里调解争端',14:'指导年轻学徒'}
-  const events=r.events.map(([d,k])=>[d,k>=33?w.civ.tiers[k-32]+' · 境界突破':k>=16?'成为'+R.jobs[k-16]:words[k]])
+  const events=r.events.map(([d,k])=>[d,k>=38?Sim.Soc.events[k]:k>=33?w.civ.tiers[k-32]+' · 境界突破':k>=16?'成为'+R.jobs[k-16]:words[k]])
   events.push(...r.story)
   if(r.parents.length)events.push([r.born,'出生于'+(cityById(r.origin)?.name||'旧城')])
   if(r.dead)events.unshift([r.day,r.why])
@@ -61,6 +61,7 @@ const Residents=(()=>{
   const n=realm(r),rank=C.rank(w,r),job=r.office,limit=C.limits[rank+1]
   const canRule=job>0&&n,adult=r.age>=18,tracked=watch(r.id),enabled=w.law.magic!=='无超凡力量'
   const help=job===0?'执政期间，境界越高，城市的防护能力越强。':job>0?'元首离世或选举到期时，统帅与学者有机会接任。':!adult?'16 岁开始工作，18 岁后有机会组建家庭、出任公职。':'工作积累声望。达到 52 后有机会在两年一次的选拔中入阁，进而接任元首。'
+  const social=r.dead?null:Sim.Soc.info(w,R.locate(w,r.id))
   const buttons=[]
   if(!r.dead){
    if(enabled)buttons.push(link('gift','赐予修为'))
@@ -75,7 +76,8 @@ const Residents=(()=>{
    '<div class="between merit"><small>'+esc(w.law.magic)+'</small><small>修为 '+Math.floor(r.xp)+(enabled&&rank<w.civ.ceiling?' / '+limit:'')+'</small></div>'+
    '<div class="meter"><span style="background:var(--gold);width:'+(enabled?(rank===w.civ.ceiling?100:clamp(100*(r.xp-C.limits[rank])/(limit-C.limits[rank]),0,100)):0)+'%"></span></div>'+
    (r.dead?'<p class="danger">'+esc(r.why)+'</p>':hint(help))+
-   (buttons.length?grid(buttons.length,buttons):'')+family(r)+history(r)+
+   (buttons.length?grid(buttons.length,buttons):'')+
+   (social?btn('soc:person:'+r.id,icon('flag',22)+'身份与关系<small>'+esc(social.label)+' · '+Sim.Soc.classes[social.classId]+' · '+Sim.Soc.orders[social.guild]+'</small>'+glyph('next'),'block toSocial'):'')+family(r)+history(r)+
    '<div class="time-step between lifeTime"><small>'+Sim.date(w)+'</small><div class="row">'+link('day','推进 1 天')+link('year','推进 1 年')+link('five','推进 5 年')+'</div></div>')
  }
  async function forward(){

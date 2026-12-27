@@ -6,7 +6,9 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<canvas id="landscape" aria-hidden="true"></canvas>
 <canvas id="world" aria-label="世界地图，拖动平移，滚轮缩放，点击查看土地和城市"></canvas>
+<canvas id="labels" aria-hidden="true"></canvas>
 <div id="screen">
  <header>
   <div class="hud brand"><b id="brand"></b><i></i><button data-act="worldmenu" id="worldname"></button></div>
@@ -22,6 +24,7 @@
  </header>
  <button class="hud" id="stats" data-act="stats"></button>
  <button class="hud" id="registry" data-act="life:open">居民簿</button>
+ <button class="hud" id="society" data-act="soc:open">社会</button>
  <output id="performance" class="hud" hidden></output>
  <div id="tracker" hidden></div>
  <div id="history" class="hud"><button data-act="journal" id="historytitle"></button><div id="recent"></div></div>
@@ -31,5 +34,5 @@
 </div>
 <dialog id="modal"><div id="dialogbody"></div></dialog>
 <input hidden type="file" id="import" accept=".json,application/json">
-<script src="residents.js"></script><script src="civil.js"></script><script src="engine.js"></script><script src="art.js"></script><script src="map.js"></script><script src="storage.js"></script><script src="ui.js"></script><script src="politics.js"></script><script src="people.js"></script>
+<script src="society.js"></script><script src="residents.js"></script><script src="civil.js"></script><script src="engine.js"></script><script src="art.js"></script><script src="map.js"></script><script src="storage.js"></script><script src="ui.js"></script><script src="politics.js"></script><script src="people.js"></script><script src="community.js"></script>
 </body></html>

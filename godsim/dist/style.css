@@ -282,3 +282,43 @@ a{color:var(--gold);text-underline-offset:3px} #tools button span{white-space:no
  .lifeTime button{flex:1}
 }
 .house small+small{margin-left:10px}
+/* Separate static scenery, motion and the label overlay. */
+#landscape,#labels{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#performance{white-space:pre-line}
+#society{position:absolute;left:calc(var(--edge) + 110px);top:calc(var(--edge) + 118px);border-radius:10px;color:var(--gold);padding:7px 12px}
+#society:hover{border-color:var(--gold)}
+#modal:has(.civicTabs),#modal:has(.socialEdge){width:585px}
+.herald,.countryCard .herald{width:32px;height:35px;flex:none;display:block}
+.civicHead label,.joinRow label,.joinRow input{flex:1;min-width:0}
+.joinRow input:not([type=checkbox],[type=range]),.joinRow select,.civicHead select{margin:0}
+.civicHead{margin-bottom:12px}
+.civicTabs button:last-child{flex:1.4}
+.splitBar{height:11px;overflow:hidden;border-radius:4px;display:flex;background:#101b2b;margin:10px 0}
+.band{display:grid;grid-template-columns:12px 1fr 1fr 58px;align-items:center;gap:10px;padding:5px 0;font-size:.93rem}
+.band .swatch{width:12px;height:12px;border:0;border-radius:3px}
+.band b,.band small{text-align:right;font-variant-numeric:tabular-nums}
+.guild,.plotLine,.socialEdge{border:1px solid #ffffff1f;background:#ffffff08;border-radius:9px;padding:10px 13px;margin:8px 0}
+.guild .item,.plotLine .item{border:none;padding:4px 0}
+.guild p{margin:5px 0 10px;font-size:.91rem}
+.guild .line{display:flex;align-items:center;gap:7px}
+.guild .grid{margin-top:6px}
+.socialEdge{margin:0;font-size:.9rem}
+.socialEdge>small{display:block;color:var(--gold);margin-bottom:5px}
+.kin{font-size:.88rem;background:#31455d;padding:5px 8px;color:#e1f1ff;white-space:normal}
+.kin:hover{background:#465f7c}
+.peopleLinks{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.item .peopleLinks{justify-content:end;margin:0}
+.feedback{color:#b2e4c5;background:#6ad89614}
+.toSocial small{margin-left:auto}
+@media (max-width:780px),(max-height:540px){
+ #society{top:calc(var(--edge) + 100px);left:calc(var(--edge) + 96px);padding:5px 9px;font-size:.81rem}
+ .civicTabs button{font-size:.84rem}
+ .herald,.countryCard .herald{width:26px;height:29px}
+ .socialEdge,.guild,.plotLine{padding:8px}
+ .joinRow select{padding-left:5px;padding-right:20px;background-position:right 3px center}
+ .joinRow select,.joinRow input:not([type=checkbox],[type=range]),.joinRow button{font-size:.82rem}
+ .joinRow{gap:4px}
+ .item .peopleLinks{max-width:73%}
+ .plotLine .item,.civicHead{flex-wrap:wrap}
+ .socialEdge button{padding:4px;font-size:.79rem}
+}

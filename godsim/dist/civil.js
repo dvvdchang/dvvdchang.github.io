@@ -1,5 +1,5 @@
 /* 国家和人物共用日历。人口统计包含代表人物，不额外增加居民。 */
-function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
+function Civilization({total,dominant,log,remove,dist,hash,clamp,R,Soc}){
  const forms=[
   {name:'君主制',title:'君主',benefit:'军备恢复 +25%，终身执政',army:1.25},
   {name:'议会制',title:'首相',benefit:'科技 +25%，每 4 年选举',research:1.25,term:64},
@@ -60,6 +60,7 @@ function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
    form,since:w.day,term:w.day,gold:60,army:Math.max(1,Math.floor(total(c)*.075)),court:[],wins:0}
   c.country=id;w.civ.states.push(n)
   for(let j=0;j<3;j++)n.court[j]=human(w,n,c,j)
+  Soc.reign(w,n)
   if(!silent)log(w,n.name+'建国，定都'+c.name,'crown',c.id)
   return n
  }
@@ -88,6 +89,7 @@ function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
    }else if(!cities.some(c=>c.id===p.home)){
     p.home=n.capital;record(w,p,'迁居'+cap(w,n).name)
    }
+   if(w.life)Soc.reign(w,n,'继任')
   }
  }
  function bond(w,a,b){
@@ -114,6 +116,7 @@ function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
   if(index<1||index>2)return
   const prev=n.court[0],p=n.court[index]
   prev.job=index;p.job=0;n.court[0]=p;n.court[index]=prev;n.term=w.day
+  Soc.reign(w,n,why)
   record(w,prev,'卸任，转任'+roles[index])
   record(w,p,why+'为'+forms[n.form].title)
   log(w,p.name+'出任'+n.name+forms[n.form].title,'crown',n.capital)
@@ -149,9 +152,15 @@ function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
    let danger=(home.z?.025:0)+(home.effects.length?.012:0)
    if(p.trait===5)danger*=.4
    if(p.age>=p.life||roll(w,p.id,892)<danger){
+    const heir=i===0?Soc.heir(w,n):0
     R.leave(w,p,p.age>=p.life?'寿终':'殒于灾变')
     retire(w,n,p,p.age>=p.life?'寿终，享年 '+p.age+' 岁':'殒于'+home.name+'的灾变')
+    if(heir&&!n.court.some(q=>q.id===heir)){
+     Soc.inherit(w,n,heir)
+     continue
+    }
     n.court[i]=human(w,n,cap(w,n),i)
+    if(heir){Soc.inherit(w,n,heir);continue}
     if(!i){
      const j=n.court[1].talent>n.court[2].talent?1:2
      if(!n.court[j].regent)crown(w,n,j,'继任')
@@ -159,7 +168,7 @@ function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
     }
    }else{
     const gain=(home.power/100)*(p.talent/65)*(p.trait===4?1.6:1)*w.races[p.race].power/100
-    learn(w,p,gain)
+    learn(w,p,gain*(row?Soc.training(w,n,row.d,row.i):1))
    }
   }
  }
@@ -167,8 +176,9 @@ function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
   const n=nation(w,c.country)
   if(!n)return {research:1,birth:1,guard:0}
   const [head,,scholar]=n.court,g=forms[n.form]
-  return {research:(g.research||1)*(1+rank(w,scholar)*.06+(scholar.trait===1?.12:0)),
-   birth:(g.birth||1)*(head.trait===2?1.12:1),guard:rank(w,head)*.02}
+  const patron=Soc.active(w)?n.soc?.order:0
+  return {research:(g.research||1)*(patron===4?1.16:1)*(1+rank(w,scholar)*.06+(scholar.trait===1?.12:0)),
+   birth:(g.birth||1)*(head.trait===2?1.12:1),guard:rank(w,head)*.02+(patron===2?.08:0)}
  }
  function strength(w,n){
   let general=n.court[1],support=0
@@ -202,6 +212,7 @@ function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
    if(city){
     record(w,winner.court[1],'率军占领'+city.name)
     city.country=winner.id
+    Soc.enforce(w,winner,city)
     log(w,winner.name+'占领了'+city.name,'crown',city.id)
    }
   }
@@ -212,6 +223,7 @@ function Civilization({total,dominant,log,remove,dist,hash,clamp,R}){
   const states=w.civ.states
   for(const n of states){
    const pop=population(w,n),gov=forms[n.form]
+   if(w.day%16===0)Soc.year(w,n)
    succession(w,n)
    const partners=Object.values(w.civ.pairs).filter(r=>[r.a,r.b].includes(n.id)&&['通商','同盟'].includes(r.status)).length
    const bonus=w.law.trade&&!w.law.quarantine?8*partners:0

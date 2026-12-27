@@ -10,7 +10,7 @@ test('legacy save migrates without changing city data or population',()=>{
  old.version=1;delete old.civ;delete old.life;delete old.rows
  for(const c of old.cities)delete c.country
  const loaded=S.decode(JSON.stringify(old))
- assert.equal(loaded.version,3)
+ assert.equal(loaded.version,4)
  assert.deepEqual(S.metrics(w),S.metrics(loaded))
  assert.equal(loaded.civ.states.length,4)
  assert.deepEqual(w.t,loaded.t)

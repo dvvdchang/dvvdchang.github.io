@@ -177,21 +177,26 @@ function updateWorld(){
  refresh()
 }
 setInterval(updateWorld,50)
+let callbacks=0,drawCPU=0
 function frame(now){
  const dt=Math.min(1,(now-frame.last)/1000)
- if(dt<.032||document.hidden||modal.open){requestAnimationFrame(frame);return}
+ if(document.hidden||modal.open){requestAnimationFrame(frame);return}
+ if(monitor)callbacks++
+ if(dt < (view.light ? .031 : .015)){requestAnimationFrame(frame);return}
  frame.last=now
  if(!mutedMotion)ambient+=dt
- if(monitor){
-  frames++
-  if(now-measuredAt>=2000){
-   $('#performance').textContent=(1000*frames/(now-measuredAt)).toFixed(1)+' FPS · 日结算 '+(peakDay?peakDay.toFixed(1)+' ms':'—')
-   frames=0;peakDay=0;measuredAt=now
-  }
- }
+ const start=monitor?performance.now():0
  if(dirty&&!drag){dirty=false;Atlas.bake(w)}
  if(zoneDirty){zoneDirty=false;Atlas.structures(w)}
  Atlas.draw(w,anim,ambient)
+ if(monitor){
+  frames++;drawCPU+=performance.now()-start
+  if(now-measuredAt>=2000){
+   const hz=1000/(now-measuredAt)
+   $('#performance').textContent=(frames*hz).toFixed(1)+' FPS · 浏览器回调 '+(callbacks*hz).toFixed(1)+' 次/秒\n绘制均值 '+(drawCPU/frames).toFixed(1)+' ms · 日结算峰值 '+(peakDay?peakDay.toFixed(1)+' ms':'—')
+   frames=callbacks=drawCPU=peakDay=0;measuredAt=now
+  }
+ }
  requestAnimationFrame(frame)
 }
 window.addEventListener('resize',Atlas.resize)
@@ -257,7 +262,7 @@ function calendar(){
  dialog(heading('天体与历法','sun')+'<p>'+Sim.date(w)+'季 第 '+(w.day%4+1)+' 日　'+Math.floor(w.hour)+':00</p>'+grid(2,statuses)+'<div class="note">一天 24 小时，每季 4 天，一年 16 天。人口、科技、迁移与危机在午夜结算。1 倍速下，每 12 秒经过 1 天。</div>'+grid(2,[btn('step','推进一天','soft'),btn('rules','调整日月','gold')]))
 }
 function settings(){
- dialog(heading('设置与帮助','scroll')+'<p>造物主 3.0 · 众生纪</p>'+toggle('auto','自动保存到本机',auto)+toggle('monitor','显示帧率和日结算耗时',monitor)+toggle('motion','减少环境动态效果',mutedMotion)+toggle('cycle','昼夜光照变化',view.cycle)+'<h3>怎么玩</h3><p>点击地块查看环境，点击城镇查看人口及发展进度。「国家」可修改政体、干预外交、追踪人物和设定超凡阶位。人口图标打开城市名录。「居民簿」里可以查看亲属、职业、修为和经历，追踪普通居民，提拔入阁或拥立为元首。用「新世界」选择无人大陆或现代社会。</p><p>选好工具后点地图施放。按住空格或鼠标右键拖动平移，滚轮或双指缩放。空格暂停，数字 1–8 切换工具，Esc 返回观察，Ctrl + Z 回到干预前。</p><p>城市会从氏族发展到现代。注意粮食供给，在城市附近建设农田、医院和工业区。危机发生后可隔离城市或用神力净化。</p><p>世界只在页面前台运行。存档保存在本浏览器，可导出后移到其他设备。</p><p>再次点击当前工具可收起面板，继续在地图上使用。<a href="https://github.com/dvvdchang/dvvdchang.github.io/tree/godsim/godsim" target="_blank" rel="noopener noreferrer">查看项目源码</a></p><hr>'+btn('undo',glyph('undo')+' 撤销上次干预','block')+btn('layers',glyph('layers')+' 地图图层','block'))
+ dialog(heading('设置与帮助','scroll')+'<p>造物主 4.0 · 世家风云</p>'+toggle('auto','自动保存到本机',auto)+toggle('monitor','显示帧率和日结算耗时',monitor)+toggle('light','轻量画面，减少远景动态和高分屏像素',view.light)+toggle('motion','减少环境动态效果',mutedMotion)+toggle('cycle','昼夜光照变化',view.cycle)+'<h3>怎么玩</h3><p>「社会」可查看世家、阶层、权争和超凡组织。「居民簿 → 身份与关系」可安排联姻、拜师、改变忠诚度或封爵。</p><p>点击地块查看环境，点击城镇查看人口及发展进度。「国家」可修改政体、干预外交、追踪人物和设定超凡阶位。人口图标打开城市名录。「居民簿」里可以查看亲属、职业、修为和经历，追踪普通居民，提拔入阁或拥立为元首。用「新世界」选择无人大陆或现代社会。</p><p>选好工具后点地图施放。按住空格或鼠标右键拖动平移，滚轮或双指缩放。空格暂停，数字 1–8 切换工具，Esc 返回观察，Ctrl + Z 回到干预前。</p><p>城市会从氏族发展到现代。注意粮食供给，在城市附近建设农田、医院和工业区。危机发生后可隔离城市或用神力净化。</p><p>世界只在页面前台运行。存档保存在本浏览器，可导出后移到其他设备。</p><p>再次点击当前工具可收起面板，继续在地图上使用。<a href="https://github.com/dvvdchang/dvvdchang.github.io/tree/godsim/godsim" target="_blank" rel="noopener noreferrer">查看项目源码</a></p><hr>'+btn('undo',glyph('undo')+' 撤销上次干预','block')+btn('layers',glyph('layers')+' 地图图层','block'))
 }
 function layers(){
  const keys={labels:'城市名称与人口',clouds:'云层',roads:'城际道路',zoning:'都市建筑与分区',territory:'国家势力范围',cycle:'昼夜光照'}
@@ -292,12 +297,13 @@ function exportFile(){
 }
 $('#import').onchange=async e=>{
  const f=e.target.files?.[0];if(!f)return
- try{if(f.size>128*1024*1024)throw Error();restore(Sim.decode(await f.text()))}
+ try{if(f.size>192*1024*1024)throw Error();restore(Sim.decode(await f.text()))}
  catch{dialog(heading('无法读取存档','scroll')+'<p>请选择本游戏导出的完整 JSON 存档。</p>'+btn('save','返回存档','soft'))}
  e.target.value=''
 }
 function action(a){
  if(a.startsWith('life:'))return Residents.handle(a)
+ if(a.startsWith('soc:'))return Community.handle(a)
  if(a.startsWith('gov:'))return Council.handle(a)
  const [k,arg,key]=a.split('-')
  if(k==='cat'){if(arg===active&&active!=='eye'&&active!=='book'){panel.hidden=!panel.hidden;return}return choose(arg)}
@@ -341,7 +347,7 @@ document.addEventListener('click',e=>{
  action(a)
 })
 modal.addEventListener('click',e=>{if(e.target===modal)closeAll()})
-modal.addEventListener('close',()=>{measuredAt=performance.now();frames=peakDay=0;if(active==='book'&&!modal.open)choose('eye')})
+modal.addEventListener('close',()=>{measuredAt=performance.now();frames=callbacks=drawCPU=peakDay=0;if(active==='book'&&!modal.open)choose('eye')})
 document.addEventListener('input',e=>{
  const t=e.target
  if(t.type==='range')t.nextElementSibling.textContent=t.value+t.dataset.unit
@@ -355,10 +361,10 @@ document.addEventListener('input',e=>{
  if(t.name==='auto'){auto=t.checked;if(auto)queueSave()}
  else if(t.name==='monitor'){
   monitor=t.checked;$('#performance').hidden=!monitor;$('#performance').textContent='正在测量…'
-  frames=peakDay=0;measuredAt=performance.now()
+  frames=callbacks=drawCPU=peakDay=0;measuredAt=performance.now()
  }
  else if(t.name==='motion')mutedMotion=t.checked
- else if(Object.hasOwn(view,t.name)){view[t.name]=t.checked;Atlas.structures(w)}
+ else if(Object.hasOwn(view,t.name)){view[t.name]=t.checked;if(t.name==='light')Atlas.resize();Atlas.structures(w)}
  write('options',JSON.stringify({auto,mutedMotion,view}))
 })
 document.addEventListener('submit',e=>{
@@ -527,14 +533,14 @@ async function autosave(){
  if(auto&&Saves.ready&&!await Saves.save('auto')){auto=false;message('自动保存不可用，请导出 JSON 存档')}
 }
 setInterval(()=>{if(!document.hidden&&playing&&!modal.open)autosave()},12000)
-document.addEventListener('visibilitychange',()=>{lastTick=frame.last=performance.now();if(document.hidden)autosave()})
+document.addEventListener('visibilitychange',()=>{lastTick=frame.last=measuredAt=performance.now();frames=callbacks=drawCPU=peakDay=0;if(document.hidden)autosave()})
 window.addEventListener('pagehide',()=>{if(!document.hidden)autosave()})
 try{
  let o=JSON.parse(read('options'))
  if(o){
   auto=o.auto;mutedMotion=o.mutedMotion
   for(let k in view)if(typeof o.view[k]==='boolean')view[k]=o.view[k]
-  Atlas.structures(w)
+  Atlas.resize();Atlas.structures(w)
  }
 }catch{}
 

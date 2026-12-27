@@ -4,14 +4,21 @@ const Atlas=(()=>{
 const {W,H,N,id,dry,hash,noise,clamp,total,dominant}=Sim,S=4
 function surface(w,h){let c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d',{willReadFrequently:true});return c}
 const land=surface(W*S,H*S),layer=surface(W*S,H*S),night=surface(W*S,H*S)
-const root=document.querySelector('#world'),ctx=root.getContext('2d',{alpha:false,willReadFrequently:true})
+const root=document.querySelector('#world'),ctx=root.getContext('2d')
+const landscape=document.querySelector('#landscape'),background=landscape.getContext('2d',{alpha:false})
+let backdropKey=''
 const cam={x:W/2,y:H/2,z:1},v={width:0,height:0,scale:1,ratio:1}
 let banners=[],floating=[],ships=[],cursor=null,lights=[]
-const view={labels:true,clouds:true,cycle:true,roads:true,zoning:true,territory:false}
+const view={labels:true,clouds:true,cycle:true,roads:true,zoning:true,territory:false,light:false}
 function resize(){
- v.width=innerWidth;v.height=innerHeight;v.ratio=Math.min(2,devicePixelRatio||1)
+ v.width=innerWidth;v.height=innerHeight;v.ratio=Math.min(view.light?1:2,devicePixelRatio||1)
  root.width=Math.round(v.width*v.ratio);root.height=Math.round(v.height*v.ratio)
- ctx.setTransform(v.ratio,0,0,v.ratio,0,0);ctx.imageSmoothingEnabled=false;scale()
+ landscape.width=root.width;landscape.height=root.height
+ backdropKey=stampKey=''
+ for(const g of [ctx,background]){
+  g.setTransform(v.ratio,0,0,v.ratio,0,0);g.imageSmoothingEnabled=false
+ }
+ scale()
 }
 function scale(){v.scale=cam.z*Math.min(v.width/(v.width<700?335:355),v.height/193)}
 const screen=(x,y)=>[(x-cam.x)*v.scale+v.width/2,(y-cam.y)*v.scale+v.height/2]
@@ -169,7 +176,7 @@ function structures(w,daily=false){
  stampKey=''
  const key=w.cities.map(c=>[c.id,c.level,!!c.z,!!total(c),c.age>1,c.level===5?0:Math.min(13,Math.floor(total(c)/350))].join(',')).join('|')
  if(daily&&key===layout)return
- layout=key
+ layout=key;backdropKey=''
  const g=layer.getContext('2d');g.imageSmoothingEnabled=false
  g.clearRect(0,0,layer.width,layer.height);lights=[]
  if(view.roads){
@@ -267,10 +274,18 @@ function label(w,c,time,ctx){
  ctx.textBaseline='middle';ctx.fillStyle='#fffdf1';ctx.font='bold '+s+'px "Microsoft YaHei",sans-serif';ctx.fillText(text,left+19,1)
  ctx.fillStyle=color;ctx.font='bold '+(s-1)+'px Arial';ctx.fillText(pop,A-len-9,1);ctx.restore()
 }
-const captions=surface(1,1)
+const captions=document.querySelector('#labels')
 let stampKey=''
 function drawLabels(w,time){
- const key=[v.width,v.height,v.ratio,cam.x,cam.y,cam.z,view.territory,w.day,w.cities.length].join('/')
+ // The sky tint and city lights change only at dawn, dusk or moonrise.
+ let tint='',dark=false
+ if(view.cycle){
+  const hr=(w.hour-w.law.rise+24)%24
+  dark=!Sim.visible(w,'sun')
+  if(dark)tint=Sim.visible(w,'moon')?'#10194e58':'#0a123a7d'
+  else if((hr<1||hr>w.law.sun-1)&&w.law.sun<24)tint='#ff944820'
+ }
+ const key=[v.width,v.height,v.ratio,cam.x,cam.y,cam.z,view.labels,view.territory,tint,w.day,w.cities.length].join('/')
  if(key!==stampKey){
   if(captions.width!==root.width||captions.height!==root.height){
    captions.width=root.width;captions.height=root.height
@@ -278,12 +293,17 @@ function drawLabels(w,time){
   const g=captions.getContext('2d')
   g.setTransform(v.ratio,0,0,v.ratio,0,0);g.clearRect(0,0,v.width,v.height);g.imageSmoothingEnabled=false
   banners=[]
-  for(const c of w.cities)label(w,c,time,g)
+  if(tint){g.fillStyle=tint;g.fillRect(0,0,v.width,v.height)}
+  if(dark&&!view.light){
+   const [x,y]=screen(0,0),k=v.scale/S
+   g.save();g.translate(x,y);g.scale(k,k);g.drawImage(night,0,0);g.restore()
+  }
+  if(view.labels)for(const c of w.cities)label(w,c,time,g)
   stampKey=key
  }
- ctx.drawImage(captions,0,0,v.width,v.height)
 }
-function draw(w,time,ambient){
+// Static terrain, roads and city blocks are retained between camera changes.
+function paintBase(ctx){
  const [x,y]=screen(0,0),k=v.scale/S
  ctx.fillStyle=sea;ctx.fillRect(0,0,v.width,v.height)
  ctx.save();ctx.translate(x,y);ctx.scale(k,k)
@@ -294,7 +314,16 @@ function draw(w,time,ambient){
    if(dx<0||dx>W*S||dy<0||dy>H*S)box(ctx,'#ffffff29',dx,dy,5)
   }
  }
- for(let i=0;i<280;i++){
+ ctx.drawImage(layer,0,0)
+ ctx.restore()
+}
+function draw(w,time,ambient){
+ const key=cam.x+'/'+cam.y+'/'+cam.z
+ if(key!==backdropKey){paintBase(background);backdropKey=key}
+ const [x,y]=screen(0,0),k=v.scale/S
+ ctx.clearRect(0,0,v.width,v.height)
+ ctx.save();ctx.translate(x,y);ctx.scale(k,k)
+ if(!view.light)for(let i=0;i<280;i++){
   let a=Math.floor(hash(w.seed,i,4)*W),b=Math.floor(hash(w.seed,i,8)*H),p=(ambient*.38+hash(7,i,4))%1
   if(!w.t[id(a,b)]&&p<.45){box(ctx,'#c6ffff85',a*S+p*8,b*S,4);box(ctx,'#e2ffff63',a*S-2+p*8,b*S+1,2)}
  }
@@ -314,13 +343,14 @@ function draw(w,time,ambient){
   if(war)stamp(ctx,Ink.art.sword,(a.x+b.x)*S/2,(a.y+b.y)*S/2+8,1.5)
   ctx.restore()
  }
- ctx.drawImage(layer,0,0)
  if(w.law.trade&&w.cities.some(c=>c.level>=1&&total(c)))for(const p of ships){
   let u=p.x*S+Math.sin(time*.11+p.y)*10,b=p.y*S+Math.sin(ambient*1.3+p.x)
   box(ctx,'#a3f5f2',u-10,b,16);box(ctx,'#a3f5f2',u-15,b+2,7);stamp(ctx,sail,u,b,1.1)
  }
  for(let c of w.cities){
-  if(v.scale>2.6)drawPeople(c,w.races[dominant(c)].color,time)
+  const px=x+c.x*v.scale,py=y+c.y*v.scale,pad=60*k
+  if(px<-pad||py<-pad||px>v.width+pad||py>v.height+pad)continue
+  if(v.scale>(view.light?5:2.6))drawPeople(c,w.races[dominant(c)].color,time)
   if(c.effects.length||c.z){
    const x=c.x*S,y=c.y*S
    let grad=ctx.createRadialGradient(x,y,0,x,y,55);grad.addColorStop(0,c.z?'#94ec33aa':'#fb492bbd');grad.addColorStop(1,'#cf321700')
@@ -328,7 +358,7 @@ function draw(w,time,ambient){
    for(let j=0;j<13;j++)box(ctx,c.z?'#4c6613':'#ff6e33',x+Math.sin(5*j+time)*27,y+Math.cos(11*j+time)*18,3,4)
   }
  }
- if(view.clouds){
+ if(view.clouds&&!view.light){
   const spots=[[22,42],[198,39],[331,142],[127,160],[47,182],[319,33]]
   spots.forEach(([a,b],i)=>{
    const px=((a+ambient*(.46+i*.068)+28)%(W+56)-28)*S,py=b*S
@@ -339,16 +369,7 @@ function draw(w,time,ambient){
   ctx.globalAlpha=1
  }
  ctx.restore()
- if(view.cycle){
-  const hr=(w.hour-w.law.rise+24)%24,sun=Sim.visible(w,'sun'),moon=Sim.visible(w,'moon')
-  if(!sun){ctx.fillStyle=moon?'#10194e58':'#0a123a7d';ctx.fillRect(0,0,v.width,v.height)
-   ctx.save();ctx.translate(x,y);ctx.scale(k,k)
-   ctx.drawImage(night,0,0)
-   ctx.restore()}
-  else if((hr<1||hr>w.law.sun-1)&&w.law.sun<24){ctx.fillStyle='#ff944820';ctx.fillRect(0,0,v.width,v.height)}
- }
- if(view.labels)drawLabels(w,time)
- else {banners=[];stampKey=''}
+ drawLabels(w,time)
  if(cursor){
   let [cx,cy]=screen(cursor.x+.5,cursor.y+.5)
   ctx.beginPath();ctx.arc(cx,cy,Math.max(5,(cursor.r+.5)*v.scale),0,Math.PI*2)
@@ -361,6 +382,6 @@ function flash(x,y,color='#fff099'){floating.push({x,y,color,start:performance.n
 function banner(x,y){return banners.find(a=>Math.abs(x-a.x)<a.A&&Math.abs(y-a.y)<16)?.c}
 function pointer(p){cursor=p}
 // Give immediate paint feedback. Rebuild the coastline and scenery when the stroke ends.
-function dab(x,y,color){box(land.getContext('2d'),color,x*S,y*S,S,S)}
+function dab(x,y,color){backdropKey='';box(land.getContext('2d'),color,x*S,y*S,S,S)}
 return {root,cam,v,view,resize,pan,zoom,center,world,bake,structures,draw,banner,flash,pointer,dab}
 })()

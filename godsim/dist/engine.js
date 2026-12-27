@@ -188,6 +188,7 @@ function remove(c,n){
 }
 function day(w){
  w.day++
+ const officers=new Set(C.allPeople(w).map(p=>p.id))
  let l=w.law,space=maxPopulation-metrics(w).total
  for(const c of [...w.cities]){
   const before=total(c),r=w.races[dominant(c)],a=resources(w,c)
@@ -214,7 +215,7 @@ function day(w){
   }
   c.effects=c.effects.filter(e=>e.days>0)
   if(total(c)<before)R.losses(w,c,c.z?'在丧尸危机中失踪':'殒于灾变')
-  R.tick(w,c)
+  R.tick(w,c,officers)
   let now=total(c)
   if(now){
    const pressure=1-now/a.cap
@@ -256,10 +257,10 @@ function snapshot(w){
 }
 function decode(raw){
  const binary=typeof raw!=='string',core=binary?raw?.core:raw
- if(typeof core!=='string'||core.length>128*1024*1024)throw Error('无效存档')
+ if(typeof core!=='string'||core.length>192*1024*1024)throw Error('无效存档')
  const w=JSON.parse(core),ok=q=>{if(!q)throw Error('存档内容不完整或版本不符')}
  const str=(v,n=32)=>typeof v==='string'&&v.length<=n,integer=(n,m=1e8)=>Number.isInteger(n)&&n>=0&&n<=m
- ok([1,2,3].includes(w.version)&&str(w.name)&&integer(w.seed,4294967295)&&integer(w.rng,4294967295)&&integer(w.serial)&&integer(w.day)&&Number.isFinite(w.hour)&&w.hour>=0&&w.hour<24)
+ ok([1,2,3,4].includes(w.version)&&str(w.name)&&integer(w.seed,4294967295)&&integer(w.rng,4294967295)&&integer(w.serial)&&integer(w.day)&&Number.isFinite(w.hour)&&w.hour>=0&&w.hour<24)
  ok(str(w.t,N)&&w.t.length===N&&/^\d+$/.test(w.t)&&str(w.zones,N)&&w.zones.length===N&&/^[0-7]+$/.test(w.zones))
  ok(['demo','modern','origin'].includes(w.mode))
  ok(Array.isArray(w.cities)&&w.cities.length<=100&&Array.isArray(w.races)&&w.races.length>0&&w.races.length<=12)
@@ -279,13 +280,19 @@ function decode(raw){
  if(w.version===1){delete w.civ;w.version=2;for(const c of w.cities)c.country=0;C.sync(w,true)}
  C.validate(w,ok,str,integer)
  ok(metrics(w).total<=maxPopulation)
- if(w.version===3)R.unpack(w,binary?raw.rows:w.rows,ok,integer,str)
+ if(w.version>=3){
+  R.unpack(w,binary?raw.rows:w.rows,ok,integer,str)
+  if(w.version===3)Soc.migrate(w)
+ }
  else R.init(w)
+ Soc.validate(w,ok,integer,str)
  delete w.rows
  return w
 }
-const R=(typeof module!=='undefined'?require('./residents.js'):Households)({hash,log})
-const C=(typeof module!=='undefined'?require('./civil.js'):Civilization)({total,dominant,log,remove,dist,hash,clamp,R})
-return {C,R,snapshot,maxPopulation,W,H,N,tiles,zones,eras,seasons,palette,races,laws,clamp,id,inside,dry,dist,total,dominant,date,visible,hash,noise,circle,log,near,nearestLand,found,spawn,plan,create,metrics,resources,event,advance,encode,decode}
+const Soc=(typeof module!=='undefined'?require('./society.js'):Society)({hash,log,clamp})
+const R=(typeof module!=='undefined'?require('./residents.js'):Households)({hash,log,Soc})
+const C=(typeof module!=='undefined'?require('./civil.js'):Civilization)({total,dominant,log,remove,dist,hash,clamp,R,Soc})
+Soc.bind(R,C)
+return {C,R,Soc,snapshot,maxPopulation,W,H,N,tiles,zones,eras,seasons,palette,races,laws,clamp,id,inside,dry,dist,total,dominant,date,visible,hash,noise,circle,log,near,nearestLand,found,spawn,plan,create,metrics,resources,event,advance,encode,decode}
 })()
 if(typeof module!=='undefined')module.exports=Sim

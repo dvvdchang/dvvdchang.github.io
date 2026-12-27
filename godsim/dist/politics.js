@@ -41,7 +41,7 @@ const Council=(()=>{
  function country(n){
   const g=C.forms[n.form]
   return head(n)+totals(n)+'<div class="note">'+g.benefit+(g.term?'，距下次选举 '+Math.max(0,n.term+g.term-w.day)+' 天':'')+'。累计胜利 '+n.wins+' 次。</div>'+
-    grid(2,[link('treaty','处理外交'),link('people','查看人物')])+
+    grid(3,[link('treaty','处理外交'),link('people','查看人物'),btn('soc:open:'+n.id,'社会与世家','soft')])+
     '<h3>执政班底</h3>'+n.court.map(card).join('')+'<h3>城市</h3>'+
     C.members(w,n).map(c=>'<div class="between item">'+btn('focus-'+c.id,esc(c.name)+' · '+fmt(total(c))+' 人')+(n.capital===c.id?pill('首都'):'<div class="row">'+link('capital:'+c.id,'迁都')+link('secede:'+c.id,'独立')+'</div>')+'</div>').join('')
  }
@@ -155,8 +155,10 @@ const Council=(()=>{
    log(w,'世界的超凡阶位发生改变','magic');page='people'
   }else if(f.id==='nationForm'){
    const n=get(realm)
-   if(n.form!==+v('form'))n.term=w.day
+   const changed=n.form!==+v('form')
+   if(changed)n.term=w.day
    Object.assign(n,{form:+v('form'),name:v('name'),color:v('color')})
+   if(changed)Sim.Soc.reign(w,n,'改制')
    log(w,n.name+'施行'+C.forms[n.form].name,'crown',n.capital)
   }else person(subject).name=v('name')
   redraw(false);show()
