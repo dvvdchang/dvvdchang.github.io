@@ -1,0 +1,61 @@
+name: Godsim — test and publish
+on:
+  push:
+    branches: [godsim]
+    paths: ['godsim/dist/**']
+permissions:
+  contents: read
+concurrency:
+  group: godsim-release
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - working-directory: godsim
+        run: |
+          for file in dist/*.js; do node --check "$file"; done
+          node --test *.test.js
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Publish tested static assets to the game
+        working-directory: godsim
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, readdirSync, lstatSync } from 'node:fs'
+          import { createHash } from 'node:crypto'
+          const endpoint = 'https://genesis-atlas-dvvd.exactradish2048.chatgpt.site/_release'
+          const files = Object.create(null)
+          for (const path of readdirSync('dist',{recursive:true})) {
+            const file = 'dist/' + path
+            const stat = lstatSync(file)
+            if (stat.isDirectory()) continue
+            if (!stat.isFile() || !/^[\w.-]+(?:\/[\w.-]+)*$/.test(path)) throw Error('Invalid asset: '+path)
+            files[path] = readFileSync(file).toString('base64')
+          }
+          const body = JSON.stringify({sha:process.env.GITHUB_SHA,files})
+          if (body.length > 8000000) throw Error('Game bundle too large')
+          const audience = endpoint + '/' + createHash('sha256').update(body).digest('hex')
+          const url = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL)
+          url.searchParams.set('audience',audience)
+          const identity = await fetch(url,{headers:{Authorization:'Bearer '+process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}})
+          if(!identity.ok) throw Error('Cannot obtain GitHub identity')
+          const {value} = await identity.json()
+          const result = await fetch(endpoint,{method:'POST',redirect:'error',headers:{'Content-Type':'application/json',Authorization:'Bearer '+value},body})
+          if(!result.ok) throw Error('Publish failed: HTTP '+result.status+' '+(await result.text()).slice(0,120))
+          if ((await result.json()).sha !== process.env.GITHUB_SHA) throw Error('Release was not acknowledged')
+          console.log('Published',process.env.GITHUB_SHA)
+          JS
